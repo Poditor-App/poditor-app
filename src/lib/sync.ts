@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { getData, onLocalChange, replaceData } from './store.ts';
+import { getData, getSetting, onLocalChange, replaceData, setSetting } from './store.ts';
 import { loadAppData, saveAppData } from './drive.ts';
-import { isSignedIn } from './google.ts';
+import { getAccountEmail, isSignedIn } from './google.ts';
 
 export type SyncStatus = 'off' | 'loading' | 'saving' | 'saved' | 'error';
 
@@ -38,11 +38,21 @@ async function saveNow() {
 
 /** Loads the Drive copy (if newer) and then saves every local change after a short pause. */
 export async function startDriveSync() {
+  // Drop any save queued for the previous account.
+  clearTimeout(timer);
   set({ state: 'loading' });
   try {
     const remote = await loadAppData();
     const local = getData();
-    if (remote && remote.updatedAt > local.updatedAt) {
+    const email = getAccountEmail();
+    const owner = getSetting<string>('dataOwner', '');
+    if (email && owner && owner !== email) {
+      // Switched to a different Google account: never copy the last account's
+      // shows into this one. Load this account's data, or start empty.
+      replaceData(remote ?? { version: 1, shows: [], episodes: [], updatedAt: new Date(0).toISOString() }, true);
+      setSetting('dataOwner', email);
+      set({ state: 'saved', at: new Date().toISOString() });
+    } else if (remote && remote.updatedAt > local.updatedAt) {
       replaceData(remote, true);
       set({ state: 'saved', at: new Date().toISOString() });
     } else if (local.shows.length || local.episodes.length) {
@@ -50,6 +60,7 @@ export async function startDriveSync() {
     } else {
       set({ state: 'saved', at: new Date().toISOString() });
     }
+    if (email) setSetting('dataOwner', email);
   } catch (err) {
     set({ state: 'error', message: (err as Error).message });
   }

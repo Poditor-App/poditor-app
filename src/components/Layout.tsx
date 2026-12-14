@@ -54,8 +54,14 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
                 {auth.user.picture && <img src={auth.user.picture} alt="" referrerPolicy="no-referrer" />}
                 <span>{auth.user.name}</span>
               </div>
+              {auth.user.name !== auth.user.email && (
+                <span className="small muted truncate" title={auth.user.email}>{auth.user.email}</span>
+              )}
               <SyncLabel />
-              <button className="btn sm" onClick={signOut}>Sign out</button>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn sm" style={{ flex: 1 }} onClick={() => signIn().catch(() => undefined)}>Switch account</button>
+                <button className="btn sm" style={{ flex: 1 }} onClick={signOut}>Sign out</button>
+              </div>
             </>
           ) : (
             <>
