@@ -30,7 +30,7 @@ export default function EpisodeDetail() {
     { id: 'research', label: 'Research', group: 'pre' },
     ...(show.filmLookup ? [{ id: 'films' as Tab, label: 'Films', group: 'pre' as const }] : []),
     { id: 'transcript', label: 'Replay & transcript', group: 'post' },
-    { id: 'writing', label: 'AI writing', group: 'post' },
+    { id: 'writing', label: 'Digital Producer', group: 'post' },
     { id: 'publish', label: 'Publish', group: 'post' },
   ];
 

@@ -62,14 +62,14 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
     <div className="stack" style={{ gap: 16 }}>
       <div className="card row">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h2>Write from the transcript</h2>
+          <h2>Digital Producer</h2>
           <p className="small muted">
-            Uses the transcript, your plan, film details and {show.name}'s writing profile.{' '}
+            Writes from the transcript, your plan, film details and {show.name}'s writing profile.{' '}
             {hasKey ? `Model: ${PROVIDERS[llm.provider].label}, ${llm.model}.` : ''}
           </p>
         </div>
         {!hasKey ? (
-          <Link className="btn primary" to="/settings">Add your AI key</Link>
+          <Link className="btn primary" to="/settings">Set up Digital Producer</Link>
         ) : (
           <button className="btn primary" onClick={runAll} disabled={busy.size > 0}>
             {busy.size > 0 ? 'Writing…' : 'Write everything'}

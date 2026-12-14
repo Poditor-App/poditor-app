@@ -31,13 +31,13 @@ export default function PlanTab({ episode }: { episode: Episode }) {
         <label className="field">
           Guests
           <input type="text" placeholder="Names, comma separated" value={episode.guests} onChange={(e) => set({ guests: e.target.value })} />
-          <span className="hint">Spelled the way you want them written. The AI uses these spellings.</span>
+          <span className="hint">Spelled the way you want them written. Digital Producer uses these spellings.</span>
         </label>
       </div>
       <div className="card stack">
         <h2>Notes</h2>
         <label className="field">
-          <span className="hint">Anything the AI should know when it writes titles and descriptions later: running jokes, segment names, links to mention.</span>
+          <span className="hint">Anything Digital Producer should know when it writes titles and descriptions later: running jokes, segment names, links to mention.</span>
           <textarea rows={14} value={episode.notes} onChange={(e) => set({ notes: e.target.value })} />
         </label>
       </div>

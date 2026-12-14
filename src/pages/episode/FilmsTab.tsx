@@ -61,7 +61,7 @@ export default function FilmsTab({ episode }: { episode: Episode }) {
       </div>
       <div className="card">
         <div className="card-header"><h2>Films in this episode</h2></div>
-        {episode.films.length === 0 && <p className="muted">None yet. Names and spellings from here are used in the AI writing.</p>}
+        {episode.films.length === 0 && <p className="muted">None yet. Names and spellings from here are used by Digital Producer.</p>}
         {episode.films.map((f) => (
           <div key={f.tmdbId} className="film">
             {f.posterPath ? <img src={`${TMDB_IMAGE}${f.posterPath}`} alt={`${f.title} poster`} /> : <div className="poster" />}
