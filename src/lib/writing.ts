@@ -17,7 +17,9 @@ export const SECTION_LABELS: Record<Section, string> = {
 const SYSTEM = `You write publishing copy for a podcast that streams live on YouTube and is published on Spotify.
 Work only from the transcript and plan you are given. Do not invent guests, films, facts or quotes.
 Spell people, films and places exactly as they appear in the plan and film details, even when the transcript spells them differently, since the transcript comes from auto captions.
-Write like a person, not a marketer: plain words, no hype, no em dashes, no emoji unless the show's example titles use them.
+Write like a person, not a marketer: plain words, no hype, no em dashes, no emoji.
+Be specific to this episode. Name the films, people and ideas actually discussed, and use the best moments and opinions from the transcript, not generic phrases that could fit any episode.
+Follow the show's tone and title format when they are given.
 Reply with one JSON object only, no other text.`;
 
 export function buildContext(show: Show, episode: Episode): string {
@@ -27,10 +29,6 @@ export function buildContext(show: Show, episode: Episode): string {
   if (p.tone) lines.push(`Tone: ${p.tone}`);
   if (p.titleFormat) lines.push(`Title format: ${p.titleFormat}`);
   if (p.avoidWords) lines.push(`Never use these words: ${p.avoidWords}`);
-  if (show.exampleTitles.length) {
-    lines.push('Recent titles from this show (match their style):');
-    show.exampleTitles.slice(0, 20).forEach((t) => lines.push(`- ${t}`));
-  }
   lines.push('', '# Episode plan');
   lines.push(`Working title: ${episode.workingTitle}`);
   if (episode.topic) lines.push(`Topic: ${episode.topic}`);
@@ -62,9 +60,12 @@ function instructions(section: Section, show: Show, durationSec: number): string
   const p = show.profile;
   switch (section) {
     case 'titles':
-      return `Write 5 different episode title options, each at most ${p.titleMaxChars} characters. Return {"titles": ["...", "..."]}.`;
+      return `Write 5 different episode title options, each at most ${p.titleMaxChars} characters.
+Each title should make someone who has never heard the show want to click, and should be easy to find in search: put the film or main subject near the start, spelled exactly as in the plan.
+Base each one on something specific from this episode, such as the hottest take, a verdict, a surprising moment or a strong quote from the transcript. Make the 5 options take different angles.
+${p.titleFormat ? `Fit every title to the show's title format: ${p.titleFormat}.\n` : ''}Avoid clickbait, vague teasers, ALL CAPS, and filler like "Episode", "Discussion" or "Review" on its own. Return {"titles": ["...", "..."]}.`;
     case 'spotifySummary':
-      return `Write the Spotify episode summary: at most ${p.summaryMaxChars} characters, one or two short paragraphs about what the episode covers, plain text with no links or timestamps. Return {"text": "..."}.`;
+      return `Write the Spotify episode summary: at most ${p.summaryMaxChars} characters, one or two short paragraphs, plain text with no links or timestamps. Open with what the episode is about and why it is worth a listen, naming the film or main subject in the first sentence. Then cover the main points and where the hosts landed, using specifics from the transcript. Return {"text": "..."}.`;
     case 'youtubeDescription':
       return `Write the YouTube description body: at most ${p.descriptionMaxChars} characters. Open with two sentences that say what the episode covers, then a short list of the main topics. Do not include chapters or hashtags; those are added separately. Return {"text": "..."}.`;
     case 'chapters':

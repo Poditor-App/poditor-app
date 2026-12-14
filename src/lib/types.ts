@@ -28,7 +28,6 @@ export interface Show {
   /** Resolved uploads or playlist ID used to list videos. */
   youtubePlaylistId?: string;
   profile: ShowProfile;
-  exampleTitles: string[];
   filmLookup: boolean;
   checklistTemplate: string[];
   driveFolderId?: string;

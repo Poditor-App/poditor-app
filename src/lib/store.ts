@@ -103,7 +103,6 @@ export function createShow(name: string): Show {
     name,
     youtubeSource: '',
     profile: { ...DEFAULT_PROFILE },
-    exampleTitles: [],
     filmLookup: false,
     checklistTemplate: [...DEFAULT_CHECKLIST],
     createdAt: nowIso(),

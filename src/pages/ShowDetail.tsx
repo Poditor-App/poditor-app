@@ -1,9 +1,6 @@
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createEpisode, deleteShow, updateShow, useData, useShow } from '../lib/store.ts';
-import { importRecentTitles } from '../lib/youtube.ts';
-import { isSignedIn } from '../lib/google.ts';
-import { ErrorNote, StatusBadge, formatDate } from '../components/bits.tsx';
+import { StatusBadge, formatDate } from '../components/bits.tsx';
 import type { ShowProfile } from '../lib/types.ts';
 
 export default function ShowDetail() {
@@ -11,28 +8,12 @@ export default function ShowDetail() {
   const show = useShow(showId);
   const data = useData();
   const navigate = useNavigate();
-  const [importing, setImporting] = useState(false);
-  const [error, setError] = useState('');
 
   if (!show) return <div className="card empty"><h3>Show not found</h3><Link to="/shows">Back to shows</Link></div>;
   const episodes = data.episodes
     .filter((e) => e.showId === show.id)
     .sort((a, b) => (b.airDate || b.createdAt).localeCompare(a.airDate || a.createdAt));
   const setProfile = (patch: Partial<ShowProfile>) => updateShow(show.id, { profile: { ...show.profile, ...patch } });
-
-  async function doImport() {
-    if (!show) return;
-    setError('');
-    setImporting(true);
-    try {
-      const { playlistId, titles } = await importRecentTitles(show.youtubeSource, 20);
-      updateShow(show.id, { youtubePlaylistId: playlistId, exampleTitles: titles });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setImporting(false);
-    }
-  }
 
   return (
     <>
@@ -63,24 +44,7 @@ export default function ShowDetail() {
               value={show.youtubeSource}
               onChange={(e) => updateShow(show.id, { youtubeSource: e.target.value, youtubePlaylistId: undefined })}
             />
-            <span className="hint">Used to find stream replays and to import recent titles as style examples. Read only.</span>
-          </label>
-          <div className="row">
-            <button className="btn" disabled={!show.youtubeSource || importing || !isSignedIn()} onClick={doImport}>
-              {importing ? 'Importing…' : 'Import last 20 titles'}
-            </button>
-            {!isSignedIn() && <span className="small muted">Sign in with Google to import.</span>}
-          </div>
-          <ErrorNote error={error} />
-          <label className="field">
-            Style examples
-            <span className="hint">One title per line. The AI matches their style.</span>
-            <textarea
-              rows={8}
-              value={show.exampleTitles.join('\n')}
-              onChange={(e) => updateShow(show.id, { exampleTitles: e.target.value.split('\n') })}
-              onBlur={(e) => updateShow(show.id, { exampleTitles: e.target.value.split('\n').map((t) => t.trim()).filter(Boolean) })}
-            />
+            <span className="hint">Used to list the show's stream replays when you request a transcript. Read only.</span>
           </label>
         </div>
 

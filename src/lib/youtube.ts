@@ -39,10 +39,12 @@ export async function resolvePlaylistId(source: string): Promise<string> {
 
   let channelParams: Record<string, string> | null = null;
   const path = url?.hostname.includes('youtube.com') ? url.pathname : '';
-  const handle = value.startsWith('@') ? value : path.match(/^\/(@[\w.-]+)/)?.[1];
+  const handle = value.startsWith('@') ? value.split(/[/?#]/)[0] : path.match(/^\/(@[^/?#]+)/)?.[1];
   const channelId = /^UC[\w-]{22}$/.test(value) ? value : path.match(/^\/channel\/(UC[\w-]{22})/)?.[1];
-  if (handle) channelParams = { forHandle: handle };
+  const username = path.match(/^\/user\/([^/?#]+)/)?.[1];
+  if (handle) channelParams = { forHandle: decodeURIComponent(handle) };
   else if (channelId) channelParams = { id: channelId };
+  else if (username) channelParams = { forUsername: decodeURIComponent(username) };
   if (!channelParams) {
     throw new Error('Use a channel link like youtube.com/@yourshow, a channel ID, or a playlist link.');
   }
@@ -51,7 +53,7 @@ export async function resolvePlaylistId(source: string): Promise<string> {
     ...channelParams,
   });
   const uploads = data.items?.[0]?.contentDetails.relatedPlaylists.uploads;
-  if (!uploads) throw new Error('Could not find that channel on YouTube.');
+  if (!uploads) throw new Error(`YouTube couldn't find a channel for "${value}". Check the link, or copy it from the channel page.`);
   return uploads;
 }
 
@@ -80,12 +82,6 @@ export async function listRecentVideos(playlistId: string, max = 25): Promise<Vi
       isLiveReplay: !!v.liveStreamingDetails?.actualStartTime,
       liveStartedAt: v.liveStreamingDetails?.actualStartTime,
     }));
-}
-
-export async function importRecentTitles(source: string, count = 20): Promise<{ playlistId: string; titles: string[] }> {
-  const playlistId = await resolvePlaylistId(source);
-  const videos = await listRecentVideos(playlistId, count);
-  return { playlistId, titles: videos.map((v) => v.title) };
 }
 
 export function parseVideoId(value: string): string | null {
