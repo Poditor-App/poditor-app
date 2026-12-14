@@ -25,7 +25,7 @@ interface TokenResponse {
 }
 
 interface TokenClient {
-  requestAccessToken(overrides?: { prompt?: string; scope?: string }): void;
+  requestAccessToken(overrides?: { prompt?: string; scope?: string; login_hint?: string }): void;
   callback: (resp: TokenResponse) => void;
   error_callback?: (err: { type: string; message?: string }) => void;
 }
@@ -96,7 +96,7 @@ function loadGis(): Promise<void> {
   return gisLoading;
 }
 
-function requestToken(scopes: string[], prompt: string): Promise<void> {
+function requestToken(scopes: string[], prompt: string, loginHint?: string): Promise<void> {
   if (!GOOGLE_CLIENT_ID) {
     return Promise.reject(new Error('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID (see README).'));
   }
@@ -119,7 +119,7 @@ function requestToken(scopes: string[], prompt: string): Promise<void> {
               expiresAt: Date.now() + (resp.expires_in ?? 3600) * 1000 - 60_000,
               scopes: granted,
             };
-            if (!auth.user) {
+            if (!auth.user || prompt.includes('select_account')) {
               try {
                 const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
                   headers: { Authorization: `Bearer ${resp.access_token}` },
@@ -127,6 +127,8 @@ function requestToken(scopes: string[], prompt: string): Promise<void> {
                 if (r.ok) {
                   const u = await r.json();
                   auth = { ...auth, user: { email: u.email, name: u.name ?? u.email, picture: u.picture } };
+                } else {
+                  auth = { ...auth, user: null };
                 }
               } catch {
                 /* profile is optional */
@@ -137,13 +139,18 @@ function requestToken(scopes: string[], prompt: string): Promise<void> {
           },
           error_callback: (err) => reject(new Error(err.message || err.type || 'Sign-in failed.')),
         });
-        client.requestAccessToken({ prompt });
+        client.requestAccessToken(loginHint ? { prompt, login_hint: loginHint } : { prompt });
       }),
   );
 }
 
+/**
+ * Always shows Google's account chooser, and the consent step where Google
+ * asks which channel (personal or Brand Account) to use for YouTube.
+ * Without "consent", Google silently reuses the channel picked last time.
+ */
 export function signIn(): Promise<void> {
-  return requestToken(BASE_SCOPES, 'select_account');
+  return requestToken(BASE_SCOPES, 'select_account consent');
 }
 
 export function signOut() {
@@ -158,7 +165,8 @@ export async function getToken(scope?: string): Promise<string> {
   const needsScope = scope && !auth.scopes.has(scope);
   if (!auth.token || Date.now() > auth.expiresAt || needsScope) {
     const scopes = [...BASE_SCOPES, ...auth.scopes, ...(scope ? [scope] : [])];
-    await requestToken([...new Set(scopes)], needsScope ? 'consent' : '');
+    // Stay on the account the user picked instead of whatever Google session is active.
+    await requestToken([...new Set(scopes)], needsScope ? 'consent' : '', auth.user?.email);
   }
   if (!auth.token) throw new Error('Please sign in with Google first.');
   return auth.token;
@@ -189,4 +197,8 @@ export async function gfetch(url: string, init: RequestInit = {}, scope?: string
     throw new GoogleApiError(res.status, message);
   }
   return res;
+}
+
+export function getAccountEmail(): string {
+  return auth.user?.email ?? '';
 }
