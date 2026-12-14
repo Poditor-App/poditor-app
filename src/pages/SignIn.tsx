@@ -40,7 +40,7 @@ export default function SignIn({ onLocal }: { onLocal: () => void }) {
           </p>
         )}
         <p className="small muted">
-          Poditor reads your YouTube captions and saves to a Poditor Studio folder in your Google Drive. It never
+          Poditor saves to a Poditor Studio folder in your Google Drive. You'll pick your YouTube channel separately the first time you use YouTube. It never
           posts or changes anything on YouTube.
         </p>
       </div>

@@ -3,7 +3,7 @@ import { PROVIDERS, complete, getLlmKey, getLlmSettings, isKeyRemembered, setLlm
 import { getData, getSetting, replaceData, setSetting } from '../lib/store.ts';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme.ts';
 import { tmdbProxyUrl } from '../lib/tmdb.ts';
-import { useAuth } from '../lib/google.ts';
+import { connectYouTube, useAuth } from '../lib/google.ts';
 import { useSyncStatus } from '../lib/sync.ts';
 import { ROOT_FOLDER_NAME } from '../lib/drive.ts';
 import { downloadText } from '../lib/util.ts';
@@ -121,6 +121,20 @@ export default function Settings() {
             ) : (
               <p className="muted">Not signed in. Your data is only in this browser.</p>
             )}
+            {auth.user && (
+              <div className="row">
+                <span>
+                  YouTube channel: <b>{auth.youtube.token ? auth.youtube.channel ?? 'connected' : 'not connected'}</b>
+                </span>
+                <button className="btn sm" onClick={() => connectYouTube().catch(() => undefined)}>
+                  {auth.youtube.token ? 'Change channel' : 'Connect YouTube'}
+                </button>
+              </div>
+            )}
+            <p className="small muted">
+              The Google account holds your Drive data. The YouTube channel can be a different one, like a Brand
+              Account, and Google asks which channel to use when you connect.
+            </p>
             <p className="small muted">YouTube access is read-only in practice: Poditor lists your videos and requests caption files. It never uploads, edits or deletes anything.</p>
           </div>
 

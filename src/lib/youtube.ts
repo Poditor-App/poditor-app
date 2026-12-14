@@ -14,7 +14,7 @@ export interface VideoSummary {
   liveStartedAt?: string;
 }
 
-async function get<T>(path: string, params: Record<string, string>, scope?: string): Promise<T> {
+async function get<T>(path: string, params: Record<string, string>, scope: string = SCOPES.youtubeRead): Promise<T> {
   const qs = new URLSearchParams(params).toString();
   const res = await gfetch(`${API}/${path}?${qs}`, {}, scope);
   return res.json() as Promise<T>;
