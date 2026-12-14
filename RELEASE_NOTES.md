@@ -39,7 +39,7 @@ First beta of the studio app at studio.poditor.app.
 - Google only lets a channel's owner or managers download its captions, and its permission for that is called youtube.force-ssl. Google's consent screen describes it broadly ("see, edit and permanently delete"), but Poditor only reads with it, and only asks for it the first time you request a transcript.
 
 ## Design
-- Sidebar layout with cards and tables, a neutral palette with one indigo accent, and light, dark and system themes.
+- Sidebar layout with cards and tables, a neutral palette with one red accent taken from the logo, and light, dark and system themes.
 
 ## Infrastructure
 - React + Vite, deployed to GitHub Pages by GitHub Actions on every push to main.
