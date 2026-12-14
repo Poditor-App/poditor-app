@@ -70,7 +70,7 @@ async function readError(res: Response): Promise<string> {
 export async function complete(system: string, user: string, maxTokens = 4000): Promise<string> {
   const { provider, model } = getLlmSettings();
   const key = getLlmKey();
-  if (!key) throw new LlmError('Add your AI provider key in Settings first.');
+  if (!key) throw new LlmError('Set up Digital Producer in Settings first.');
 
   if (provider === 'anthropic') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -136,10 +136,10 @@ export function extractJson<T>(text: string): T {
   const candidate = fenced ? fenced[1] : text;
   const start = candidate.indexOf('{');
   const end = candidate.lastIndexOf('}');
-  if (start === -1 || end <= start) throw new LlmError('The AI reply was not in the expected format. Try again.');
+  if (start === -1 || end <= start) throw new LlmError('Digital Producer\'s reply was not in the expected format. Try again.');
   try {
     return JSON.parse(candidate.slice(start, end + 1)) as T;
   } catch {
-    throw new LlmError('The AI reply was not in the expected format. Try again.');
+    throw new LlmError('Digital Producer\'s reply was not in the expected format. Try again.');
   }
 }

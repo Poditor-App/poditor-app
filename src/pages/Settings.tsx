@@ -41,7 +41,7 @@ export default function Settings() {
         <div className="card stack">
           <h2>AI provider</h2>
           <p className="small muted">
-            Use your own account. Requests go straight from this browser to the provider; Poditor never sees your key.
+            Digital Producer runs on your own AI account. Requests go straight from this browser to the provider; Poditor never sees your key.
           </p>
           <div className="grid grid-2">
             <label className="field">

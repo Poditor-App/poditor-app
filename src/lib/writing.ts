@@ -116,7 +116,7 @@ export async function generateSection(section: Section, show: Show, episode: Epi
   const prompt = `${buildContext(show, episode)}\n\n# Task\n${instructions(section, show, duration)}`;
   const reply = await complete(SYSTEM, prompt, section === 'youtubeDescription' ? 3000 : 2000);
   const json = extractJson<Record<string, unknown>>(reply);
-  const empty = () => new Error('The AI reply was empty. Try again.');
+  const empty = () => new Error('Digital Producer came back empty. Try again.');
   switch (section) {
     case 'titles': {
       const titles = Array.isArray(json.titles) ? json.titles.map(String).filter(Boolean).slice(0, 5) : [];

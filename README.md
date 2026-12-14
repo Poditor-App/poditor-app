@@ -12,7 +12,7 @@ See [RELEASE_NOTES.md](RELEASE_NOTES.md) for what's in this version.
 | --- | --- | --- |
 | Studio app (React + Vite) | GitHub Pages, `studio.poditor.app` | No |
 | Google sign-in, YouTube (read only), Drive | Google APIs, called from the browser with the user's own sign-in | No |
-| AI writing | The user's own Claude, OpenAI or Gemini key, called from the browser | The user's key stays in their browser |
+| Digital Producer (AI writing) | The user's own Claude, OpenAI or Gemini key, called from the browser | The user's key stays in their browser |
 | Film lookup | Cloudflare Worker in [`worker/`](worker/) | Yes, the TMDB token, stored as a Cloudflare secret |
 
 ## Setup
@@ -61,7 +61,7 @@ The records for `poditor.app` itself are in the [poditor-site README](https://gi
 3. **Shows > Add a show**: paste the channel link (like `youtube.com/@popcorntribunal`), import the last 20 titles, set the tone and limits, and turn on film lookup if the show reviews films.
 4. **New episode**: fill in the plan, rundown, research and films.
 5. After the stream: **Replay & transcript > Find replays**, pick the replay, then **Request transcript**.
-6. **AI writing > Write everything**, then edit and pick a title.
+6. **Digital Producer > Write everything**, then edit and pick a title.
 7. **Publish**: work through the checklist and **Save to Drive**.
 
 ## Development
