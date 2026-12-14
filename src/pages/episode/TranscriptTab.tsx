@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import type { Episode, Show } from '../../lib/types.ts';
+import { updateEpisode, updateShow } from '../../lib/store.ts';
+import { fetchTranscript, listRecentVideos, parseVideoId, resolvePlaylistId, type VideoSummary } from '../../lib/youtube.ts';
+import { cleanCues, toParagraphs, toSrt, toTxt, wordCount } from '../../lib/captions.ts';
+import { isSignedIn } from '../../lib/google.ts';
+import { downloadText, formatTimestamp, nowIso, slugify } from '../../lib/util.ts';
+import { ErrorNote, formatDate } from '../../components/bits.tsx';
+
+export default function TranscriptTab({ episode, show }: { episode: Episode; show: Show }) {
+  const [videos, setVideos] = useState<VideoSummary[] | null>(null);
+  const [manual, setManual] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const signedIn = isSignedIn();
+
+  async function run(label: string, fn: () => Promise<void>) {
+    setBusy(label);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const loadVideos = () =>
+    run('videos', async () => {
+      const playlistId = show.youtubePlaylistId ?? (await resolvePlaylistId(show.youtubeSource));
+      if (!show.youtubePlaylistId) updateShow(show.id, { youtubePlaylistId: playlistId });
+      setVideos(await listRecentVideos(playlistId, 25));
+    });
+
+  const link = (id: string, title: string) => {
+    updateEpisode(episode.id, (e) => ({
+      videoId: id,
+      videoTitle: title,
+      status: ['Idea', 'Planned', 'Scheduled'].includes(e.status) ? 'Streamed' : e.status,
+    }));
+    setVideos(null);
+  };
+
+  const requestTranscript = () =>
+    run('transcript', async () => {
+      if (!episode.videoId) return;
+      const { cues, trackKind, language } = await fetchTranscript(episode.videoId);
+      updateEpisode(episode.id, (e) => ({
+        transcript: { videoId: e.videoId!, trackKind, language, cues: cleanCues(cues), fetchedAt: nowIso() },
+        status: ['Idea', 'Planned', 'Scheduled', 'Streamed'].includes(e.status) ? 'Transcribed' : e.status,
+      }));
+    });
+
+  const base = slugify(episode.ai.chosenTitle || episode.workingTitle);
+  const t = episode.transcript;
+
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="card stack">
+        <div className="card-header" style={{ marginBottom: 0 }}>
+          <h2>Stream replay</h2>
+          {episode.videoId && (
+            <a className="small" href={`https://www.youtube.com/watch?v=${episode.videoId}`} target="_blank" rel="noreferrer noopener">
+              Open on YouTube
+            </a>
+          )}
+        </div>
+        {episode.videoId ? (
+          <div className="row">
+            <img src={`https://i.ytimg.com/vi/${episode.videoId}/mqdefault.jpg`} alt="" style={{ width: 160, borderRadius: 6 }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 550 }}>{episode.videoTitle || episode.videoId}</div>
+              <div className="small muted">Linked to this episode</div>
+            </div>
+            <button className="btn sm" onClick={loadVideos} disabled={!signedIn || !show.youtubeSource}>Change</button>
+          </div>
+        ) : (
+          <p className="muted">Link the replay of this episode's stream to request its transcript.</p>
+        )}
+        {!signedIn && <p className="notice small">Sign in with Google to find replays and request transcripts.</p>}
+        {signedIn && !episode.videoId && (
+          <div className="row">
+            <button className="btn primary" onClick={loadVideos} disabled={!!busy || !show.youtubeSource}>
+              {busy === 'videos' ? 'Loading…' : `Find replays on ${show.name}`}
+            </button>
+            <span className="muted small">or paste a link</span>
+            <input type="text" placeholder="youtube.com/watch?v=…" value={manual} onChange={(e) => setManual(e.target.value)} style={{ maxWidth: 300 }} />
+            <button
+              className="btn"
+              onClick={() => {
+                const id = parseVideoId(manual);
+                if (id) link(id, '');
+                else setError("That doesn't look like a YouTube video link.");
+              }}
+            >
+              Link
+            </button>
+          </div>
+        )}
+        {signedIn && !show.youtubeSource && <p className="small muted">Add the show's YouTube channel on the show page to list its replays.</p>}
+        <ErrorNote error={error} />
+        {videos && (
+          <div>
+            {videos.length === 0 && <p className="muted">No videos found.</p>}
+            {videos.map((v) => (
+              <div key={v.id} className="video-pick">
+                {v.thumbnail ? <img src={v.thumbnail} alt="" /> : <div />}
+                <div>
+                  <div style={{ fontWeight: 550 }}>{v.title}</div>
+                  <div className="small muted">
+                    {formatDate(v.liveStartedAt || v.publishedAt)} {v.isLiveReplay && <span className="badge accent">Stream replay</span>}
+                  </div>
+                </div>
+                <button className="btn sm" onClick={() => link(v.id, v.title)}>Use this</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card stack">
+        <div className="card-header" style={{ marginBottom: 0 }}>
+          <div>
+            <h2>Transcript</h2>
+            {t && (
+              <p className="small muted">
+                {wordCount(t.cues).toLocaleString()} words · {formatTimestamp(t.cues[t.cues.length - 1]?.end ?? 0, true)} ·{' '}
+                {t.trackKind.toLowerCase() === 'asr' ? 'auto captions' : 'uploaded captions'} · fetched {formatDate(t.fetchedAt)}
+              </p>
+            )}
+          </div>
+          <div className="row">
+            {t && (
+              <>
+                <button className="btn sm" onClick={() => downloadText(`${base}.txt`, toTxt(t.cues))}>Export TXT</button>
+                <button className="btn sm" onClick={() => downloadText(`${base}.srt`, toSrt(t.cues), 'application/x-subrip')}>Export SRT</button>
+              </>
+            )}
+            <button className={`btn sm${t ? '' : ' primary'}`} onClick={requestTranscript} disabled={!episode.videoId || !signedIn || !!busy}>
+              {busy === 'transcript' ? 'Requesting…' : t ? 'Request again' : 'Request transcript'}
+            </button>
+          </div>
+        </div>
+        {!t ? (
+          <p className="muted">
+            Poditor requests the captions YouTube made for the replay, then removes the repeated words that live auto
+            captions have. The first time, Google asks you to allow caption access.
+          </p>
+        ) : (
+          <div className="transcript">
+            {toParagraphs(t.cues).map((p) => (
+              <p key={p.start}>
+                <a className="ts" href={`https://www.youtube.com/watch?v=${t.videoId}&t=${Math.floor(p.start)}s`} target="_blank" rel="noreferrer noopener">
+                  {formatTimestamp(p.start, true)}
+                </a>
+                {p.text}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

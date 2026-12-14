@@ -1,0 +1,9 @@
+name = "poditor-tmdb"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://studio.poditor.app,http://localhost:5173"
+
+# The TMDB token is a secret. Set it with:
+#   npx wrangler secret put TMDB_TOKEN
