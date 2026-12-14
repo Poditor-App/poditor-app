@@ -34,6 +34,11 @@ export default function SignIn({ onLocal }: { onLocal: () => void }) {
         <button className="btn ghost sm" onClick={onLocal}>
           Try it without signing in
         </button>
+        {GOOGLE_CLIENT_ID && (
+          <p className="small muted mono" style={{ wordBreak: 'break-all' }} title="Google OAuth client ID used by this build">
+            Client ID: {GOOGLE_CLIENT_ID}
+          </p>
+        )}
         <p className="small muted">
           Poditor reads your YouTube captions and saves to a Poditor Studio folder in your Google Drive. It never
           posts or changes anything on YouTube.

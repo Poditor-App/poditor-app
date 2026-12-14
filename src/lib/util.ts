@@ -41,3 +41,13 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'episode';
 }
+
+/** Strips spaces, line breaks and quotes that often come along when a Google client ID is pasted. */
+export function cleanClientId(raw: string | undefined): string {
+  return (raw ?? '').replace(/[\s"'`]/g, '');
+}
+
+/** A Google OAuth web client ID looks like 1234567890-abc123.apps.googleusercontent.com */
+export function isValidClientId(id: string): boolean {
+  return /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id);
+}

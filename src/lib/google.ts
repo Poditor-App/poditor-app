@@ -3,6 +3,7 @@
  * The access token lives in memory only. Nothing is written to cookies or storage.
  */
 import { useSyncExternalStore } from 'react';
+import { cleanClientId, isValidClientId } from './util.ts';
 
 export const SCOPES = {
   profile: 'openid email profile',
@@ -14,7 +15,10 @@ export const SCOPES = {
 
 const BASE_SCOPES = [SCOPES.profile, SCOPES.drive, SCOPES.youtubeRead];
 
-export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+export const GOOGLE_CLIENT_ID: string = cleanClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+
+/** A Google OAuth web client ID looks like 1234567890-abc123.apps.googleusercontent.com */
+export const CLIENT_ID_LOOKS_VALID = isValidClientId(GOOGLE_CLIENT_ID);
 
 interface TokenResponse {
   access_token?: string;
@@ -99,6 +103,13 @@ function loadGis(): Promise<void> {
 function requestToken(scopes: string[], prompt: string, loginHint?: string): Promise<void> {
   if (!GOOGLE_CLIENT_ID) {
     return Promise.reject(new Error('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID (see README).'));
+  }
+  if (!CLIENT_ID_LOOKS_VALID) {
+    return Promise.reject(
+      new Error(
+        `The Google client ID in this build doesn't look right ("${GOOGLE_CLIENT_ID.slice(0, 24)}…"). It should end in .apps.googleusercontent.com.`,
+      ),
+    );
   }
   return loadGis().then(
     () =>
