@@ -1,3 +1,5 @@
+<img src="public/logo-512.png" alt="Poditor logo" width="72">
+
 # Poditor Studio
 
 Plan podcast episodes, pull the stream replay's transcript from YouTube, and write the titles, summaries, descriptions and chapters from it. Runs at **https://studio.poditor.app**. The marketing site lives in [poditor-site](https://github.com/poditor/poditor-site).
