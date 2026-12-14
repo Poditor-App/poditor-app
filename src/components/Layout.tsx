@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import type { Show } from '../lib/types.ts';
 import { signIn, signOut, useAuth } from '../lib/google.ts';
 import { useData } from '../lib/store.ts';
 import { useSyncStatus } from '../lib/sync.ts';
@@ -23,6 +24,7 @@ function SyncLabel() {
 export default function Layout({ children, onExitLocal }: { children: ReactNode; onExitLocal: () => void }) {
   const auth = useAuth();
   const data = useData();
+  const location = useLocation();
   const cls = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? ' active' : ''}`;
   return (
     <div className="layout">
@@ -32,15 +34,17 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
           Poditor Studio
         </div>
         <NavLink to="/" end className={cls}>Dashboard</NavLink>
-        <NavLink to="/episodes" className={cls}>Episodes</NavLink>
         <NavLink to="/shows" end className={cls}>Shows</NavLink>
-        {data.shows.length > 0 && <div className="nav-section">Your shows</div>}
-        {data.shows.map((s) => (
-          <NavLink key={s.id} to={`/shows/${s.id}`} className={cls}>
-            <span className="dot" />
-            {s.name}
-          </NavLink>
-        ))}
+        <div className="nav-tree">
+          {data.shows.map((s) => (
+            <ShowNav key={s.id} show={s} />
+          ))}
+          {data.shows.length > 0 && (
+            <NavLink to="/episodes" end className={({ isActive }) => `nav-link sub${isActive && !location.search ? ' active' : ''}`}>
+              All episodes
+            </NavLink>
+          )}
+        </div>
         <div className="nav-section">App</div>
         <NavLink to="/settings" className={cls}>Settings</NavLink>
         <div className="sidebar-footer">
@@ -65,6 +69,61 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
         </div>
       </aside>
       <main className="main">{children}</main>
+    </div>
+  );
+}
+
+const RECENT = 6;
+
+function ShowNav({ show }: { show: Show }) {
+  const data = useData();
+  const location = useLocation();
+  const episodes = data.episodes
+    .filter((e) => e.showId === show.id)
+    .sort((a, b) => (b.airDate || b.createdAt).localeCompare(a.airDate || a.createdAt));
+  const params = new URLSearchParams(location.search);
+  const inThisShow =
+    location.pathname === `/shows/${show.id}` ||
+    (location.pathname === '/episodes' && params.get('show') === show.id) ||
+    episodes.some((e) => location.pathname === `/episodes/${e.id}`);
+  const [open, setOpen] = useState<boolean | null>(null);
+  const expanded = open ?? inThisShow;
+  const cls = ({ isActive }: { isActive: boolean }) => `nav-link sub${isActive ? ' active' : ''}`;
+  // Show the most recent episodes, plus the open one if it is older.
+  const visible = episodes.slice(0, RECENT);
+  const current = episodes.find((e) => location.pathname === `/episodes/${e.id}`);
+  if (current && !visible.includes(current)) visible.push(current);
+
+  return (
+    <div>
+      <div className="nav-row">
+        <button
+          className="nav-toggle"
+          aria-label={expanded ? `Collapse ${show.name}` : `Expand ${show.name}`}
+          aria-expanded={expanded}
+          onClick={() => setOpen(!expanded)}
+        >
+          <span className={`chev${expanded ? ' open' : ''}`}>›</span>
+        </button>
+        <NavLink to={`/shows/${show.id}`} end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} style={{ flex: 1, minWidth: 0 }}>
+          <span className="truncate">{show.name}</span>
+        </NavLink>
+      </div>
+      {expanded && (
+        <div className="nav-children">
+          {visible.map((e) => (
+            <NavLink key={e.id} to={`/episodes/${e.id}`} className={cls} title={e.ai.chosenTitle || e.workingTitle}>
+              <span className="truncate">{e.ai.chosenTitle || e.workingTitle}</span>
+            </NavLink>
+          ))}
+          <NavLink
+            to={`/episodes?show=${show.id}`}
+            className={() => `nav-link sub muted-link${location.pathname === '/episodes' && params.get('show') === show.id ? ' active' : ''}`}
+          >
+            {episodes.length > RECENT ? `All ${episodes.length} episodes` : episodes.length ? 'Episode list' : 'No episodes yet'}
+          </NavLink>
+        </div>
+      )}
     </div>
   );
 }
