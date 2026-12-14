@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createEpisode, useData } from '../lib/store.ts';
 import { ALL_STATUSES, POST_STATUSES, PRE_STATUSES } from '../lib/types.ts';
 import { StatusBadge, formatDate } from '../components/bits.tsx';
@@ -9,7 +9,9 @@ type Stage = 'all' | 'pre' | 'post';
 export default function Episodes() {
   const data = useData();
   const navigate = useNavigate();
-  const [showId, setShowId] = useState('all');
+  const [params, setParams] = useSearchParams();
+  const showId = params.get('show') ?? 'all';
+  const setShowId = (id: string) => setParams(id === 'all' ? {} : { show: id });
   const [stage, setStage] = useState<Stage>('all');
   const [query, setQuery] = useState('');
 
@@ -25,7 +27,7 @@ export default function Episodes() {
     <>
       <div className="page-header">
         <div>
-          <h1>Episodes</h1>
+          <h1>{showId !== 'all' && showName(showId) ? `${showName(showId)} episodes` : 'Episodes'}</h1>
           <p className="sub muted">{ALL_STATUSES.join(' → ')}</p>
         </div>
         <button
