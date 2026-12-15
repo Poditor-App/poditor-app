@@ -9,7 +9,7 @@ export default function SignIn({ onLocal }: { onLocal: () => void }) {
       <div className="card stack">
         <div className="brand">
           <img src="/favicon.svg" alt="" />
-          Poditor Studio
+          poditor studio
         </div>
         <p className="muted">Plan your episodes, pull the replay transcript, and finish the publishing copy.</p>
         <button
@@ -35,7 +35,7 @@ export default function SignIn({ onLocal }: { onLocal: () => void }) {
           Try it without signing in
         </button>
         <p className="small muted">
-          Your shows and episodes are saved to your Poditor account. Transcripts and show notes go to a Poditor Studio folder in your Google Drive.
+          Your shows and episodes are saved to your Poditor account. Transcripts and show notes go to a poditor studio folder in your Google Drive.
           You'll pick your YouTube channel the first time you use YouTube.
         </p>
       </div>

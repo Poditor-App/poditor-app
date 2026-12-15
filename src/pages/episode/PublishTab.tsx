@@ -80,7 +80,7 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
       <div className="card stack">
         <h2>Google Drive</h2>
         <p className="muted small">
-          Saves this episode into Poditor Studio / {show.name} / {episode.airDate ? `${episode.airDate} ` : ''}
+          Saves this episode into poditor studio / {show.name} / {episode.airDate ? `${episode.airDate} ` : ''}
           {episode.ai.chosenTitle || episode.workingTitle}: the transcript as TXT and SRT, and a show notes Google Doc with the
           titles, summary, description, chapters, keywords, plan and film details.
         </p>

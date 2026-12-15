@@ -1,3 +1,8 @@
+# poditor studio v0.2.1: name
+
+- **The app is now "poditor studio", all lowercase**, in the sidebar, the sign-in page, the browser tab and the Drive folder.
+- **Drive folder renamed.** The first time the app opens your Drive, it renames your existing "Poditor Studio" folder to "poditor studio". Nothing inside it moves.
+
 # Poditor Studio v0.2.0, part 2: show header and labeled tabs
 
 - **Show header from the podcast feed.** Paste the show's RSS feed link on the show page (in Spotify for Creators it's under Settings > Distribution) and click **Load feed**. The top of the show page then shows the cover art, title, host, description, categories, explicit flag, episode count, and the latest episode with its date. Poditor checks the feed again when you open the page, at most once an hour, or when you click **Check now**.

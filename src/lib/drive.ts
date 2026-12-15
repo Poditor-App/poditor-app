@@ -8,7 +8,9 @@ import type { AppData } from './types.ts';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const FOLDER = 'application/vnd.google-apps.folder';
-export const ROOT_FOLDER_NAME = 'Poditor Studio';
+export const ROOT_FOLDER_NAME = 'poditor studio';
+/** Name used before the lowercase rename; renamed on first use. */
+const OLD_ROOT_FOLDER_NAME = 'Poditor Studio';
 const DATA_FILE = 'poditor-data.json';
 
 interface DriveFile {
@@ -47,6 +49,18 @@ export async function ensureFolder(name: string, parentId?: string): Promise<str
 }
 
 export async function getRootFolderId(): Promise<string> {
+  const inRoot = ` and mimeType = '${FOLDER}' and 'root' in parents`;
+  const current = await findOne(`name = '${q(ROOT_FOLDER_NAME)}'${inRoot}`);
+  if (current) return current.id;
+  const old = await findOne(`name = '${q(OLD_ROOT_FOLDER_NAME)}'${inRoot}`);
+  if (old) {
+    await gfetch(`${API}/files/${encodeURIComponent(old.id)}?fields=id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: ROOT_FOLDER_NAME }),
+    });
+    return old.id;
+  }
   return ensureFolder(ROOT_FOLDER_NAME);
 }
 
