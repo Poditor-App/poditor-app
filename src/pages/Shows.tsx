@@ -105,7 +105,7 @@ export default function Shows() {
         !adding && (
         <div className="card empty">
           <h3>No shows yet</h3>
-          <p>Add Popcorn Tribunal, Lock Stock &amp; Talk, or any other show you make.</p>
+          <p>Add Popcorn Tribunal or any other show you make.</p>
         </div>
         )
       ) : (

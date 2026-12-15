@@ -6,6 +6,7 @@ import { docUrl, folderUrl } from '../../lib/drive.ts';
 import { isSignedIn } from '../../lib/google.ts';
 import { uid } from '../../lib/util.ts';
 import { ErrorNote, formatDate } from '../../components/bits.tsx';
+import YouTubeCard from './YouTubeCard.tsx';
 
 export default function PublishTab({ episode, show }: { episode: Episode; show: Show }) {
   const [newItem, setNewItem] = useState('');
@@ -34,6 +35,8 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
   }
 
   return (
+    <div className="stack" style={{ gap: 16 }}>
+    <YouTubeCard episode={episode} />
     <div className="grid grid-2">
       <div className="card">
         <div className="card-header">
@@ -94,6 +97,7 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
         {!isSignedIn() && <p className="notice small">Sign in with Google to save to Drive.</p>}
         <ErrorNote error={error} />
       </div>
+    </div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ The Worker checks every data request's Google sign-in with Google and only retur
 5. Under **Data access**, add these scopes:
    - `.../auth/drive.file`
    - `.../auth/youtube.readonly`
-   - `.../auth/youtube.force-ssl` (needed by Google for caption downloads; Poditor only reads with it)
+   - `.../auth/youtube.force-ssl` (caption downloads, and updating a video's title, description and tags after you approve each change on the Publish tab)
 6. Under **Clients**, create an **OAuth client ID** of type **Web application**:
    - Authorized JavaScript origins: `https://studio.poditor.app` and `http://localhost:5173`
    - No redirect URIs are needed.

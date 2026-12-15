@@ -4,6 +4,9 @@ import { getData, getSetting, replaceData, setSetting } from '../lib/store.ts';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme.ts';
 import { tmdbProxyUrl } from '../lib/tmdb.ts';
 import { connectYouTube, useAuth } from '../lib/google.ts';
+import { deleteAllMyData, disconnectYouTubeAndRemoveData } from '../lib/account.ts';
+import { YOUTUBE } from '../lib/providers/types.ts';
+import { GOOGLE_PERMISSIONS_URL, PRIVACY_URL, TERMS_URL } from '../lib/legal.ts';
 import { useSyncStatus } from '../lib/sync.ts';
 import { ROOT_FOLDER_NAME } from '../lib/drive.ts';
 import { downloadText } from '../lib/util.ts';
@@ -21,6 +24,11 @@ export default function Settings() {
   const [tmdb, setTmdb] = useState(getSetting('tmdbProxyUrl', ''));
   const [theme, setThemeState] = useState<ThemeChoice>(getTheme());
   const [importError, setImportError] = useState('');
+  const [ytBusy, setYtBusy] = useState(false);
+  const [ytNote, setYtNote] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const saveLlm = (next: typeof llm) => {
@@ -124,22 +132,71 @@ export default function Settings() {
             ) : (
               <p className="muted">Not signed in. Your data is only in this browser.</p>
             )}
-            {auth.user && (
-              <div className="row">
-                <span>
-                  YouTube channel: <b>{auth.youtube.token ? auth.youtube.channel ?? 'connected' : 'not connected'}</b>
-                </span>
-                <button className="btn sm" onClick={() => connectYouTube().catch(() => undefined)}>
-                  {auth.youtube.token ? 'Change channel' : 'Connect YouTube'}
-                </button>
-              </div>
-            )}
             <p className="small muted">
-              Your Google account is how you sign in, and where transcript and show notes exports are saved in Drive. The
-              YouTube channel can be a different one, like a Brand Account, and Google asks which channel to use when you
-              connect.
+              Your Google account is how you sign in, and where transcript and show notes exports are saved in Drive.
             </p>
-            <p className="small muted">Poditor uses YouTube to list your videos and request caption files.</p>
+          </div>
+
+          <div className="card stack">
+            <h2>Integrations</h2>
+            <div className="stack" style={{ gap: 8 }}>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <b>{YOUTUBE.label}</b>
+                <span className={`badge${auth.youtube.token ? ' success' : ''}`}>
+                  {auth.youtube.token ? 'Connected' : auth.youtube.channel ? 'Reconnects when needed' : 'Not connected'}
+                </span>
+              </div>
+              {(auth.youtube.channel || auth.youtube.token) && (
+                <span className="small">Channel: <b>{auth.youtube.channel ?? 'connected'}</b></span>
+              )}
+              <p className="small muted">What Poditor can do: {YOUTUBE.permission}</p>
+              <p className="small muted">
+                The channel can be a different one from your sign-in, like a Brand Account. Google asks which channel to use when you connect.
+                Poditor remembers the channel name on this device so it can reconnect after a reload, never a Google token.
+              </p>
+              {auth.user && (
+                <div className="row">
+                  <button className="btn sm" disabled={ytBusy} onClick={() => connectYouTube().catch(() => undefined)}>
+                    {auth.youtube.token || auth.youtube.channel ? 'Change channel' : 'Connect YouTube'}
+                  </button>
+                  {(auth.youtube.token || auth.youtube.channel) && (
+                    <button
+                      className="btn sm ghost danger"
+                      disabled={ytBusy}
+                      onClick={async () => {
+                        if (
+                          !confirm(
+                            'Disconnect YouTube? Poditor revokes its YouTube access at Google and removes the transcripts and saved video values it got from YouTube. Titles, descriptions and chapters you made stay.',
+                          )
+                        )
+                          return;
+                        setYtBusy(true);
+                        setYtNote('');
+                        try {
+                          const stillSignedIn = await disconnectYouTubeAndRemoveData();
+                          setYtNote(
+                            stillSignedIn
+                              ? 'YouTube is disconnected and its data is removed from Poditor.'
+                              : 'YouTube is disconnected. Google ended your Poditor sign-in too, because the channel is on the same Google account. Sign in again to keep working.',
+                          );
+                        } catch (e) {
+                          setYtNote((e as Error).message);
+                        } finally {
+                          setYtBusy(false);
+                        }
+                      }}
+                    >
+                      Disconnect YouTube
+                    </button>
+                  )}
+                </div>
+              )}
+              {ytNote && <p className="notice small">{ytNote}</p>}
+              <p className="small muted">
+                You can also remove Poditor's access from your{' '}
+                <a href={GOOGLE_PERMISSIONS_URL} target="_blank" rel="noreferrer noopener">Google Account permissions</a>.
+              </p>
+            </div>
           </div>
 
           <div className="card stack">
@@ -192,6 +249,43 @@ export default function Settings() {
               />
             </div>
             <ErrorNote error={importError} />
+          </div>
+
+          <div className="card stack">
+            <h2>Your data</h2>
+            <p className="small muted">
+              Read the <a href={TERMS_URL} target="_blank" rel="noreferrer noopener">Terms of Service</a> and{' '}
+              <a href={PRIVACY_URL} target="_blank" rel="noreferrer noopener">Privacy Policy</a>.
+            </p>
+            <p className="small muted">
+              Delete my data erases your shows, episodes and account from Poditor's database right away, moves Poditor's old data file in your
+              Drive (if there is one) to the trash, clears Poditor from this browser and signs you out. Transcript and show notes exports in your
+              Drive stay yours. Shows other people own are not affected.
+            </p>
+            <label className="field">
+              Type DELETE to confirm
+              <input type="text" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} autoComplete="off" />
+            </label>
+            <div className="row">
+              <button
+                className="btn danger"
+                disabled={confirmDelete !== 'DELETE' || deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  setDeleteError('');
+                  try {
+                    await deleteAllMyData();
+                    window.location.assign('/');
+                  } catch (e) {
+                    setDeleteError(`Poditor's database was not changed: ${(e as Error).message}`);
+                    setDeleting(false);
+                  }
+                }}
+              >
+                {deleting ? 'Deleting…' : 'Delete my data'}
+              </button>
+            </div>
+            <ErrorNote error={deleteError} />
           </div>
         </div>
       </div>

@@ -7,6 +7,8 @@ A small Cloudflare Worker with two jobs:
 
 AI provider keys never reach the Worker or the database.
 
+It also runs a **daily cleanup** (a Cloudflare Cron Trigger, set in `wrangler.toml`, free plan): shows and episodes deleted more than 7 days ago are erased for good, and transcripts and YouTube snapshots older than 30 days are removed, as YouTube's developer policies require. `DELETE /api/me` erases a person's data right away when they use **Delete my data** in Settings.
+
 ## Deploy from GitHub (recommended)
 
 The **Deploy Worker and database** workflow (`.github/workflows/worker.yml`) runs whenever `worker/` changes on `main`, or by hand from the Actions tab. It creates the `poditor` database the first time, applies migrations from `migrations/`, and deploys the Worker with `GOOGLE_CLIENT_ID` taken from the repo's `VITE_GOOGLE_CLIENT_ID` variable.

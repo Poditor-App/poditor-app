@@ -258,3 +258,14 @@ export function stopSync() {
   known = new Map();
   set({ state: 'off', mode: null });
 }
+
+/** Saves pending changes now instead of after the usual pause. */
+export async function flushNow(): Promise<void> {
+  clearTimeout(timer);
+  if (status.mode === 'cloud') {
+    schedulePush();
+    while (pushing) await pushing;
+  } else if (status.mode === 'drive') {
+    await driveSaveNow();
+  }
+}

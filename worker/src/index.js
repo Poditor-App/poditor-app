@@ -7,11 +7,15 @@
  * Vars:     ALLOWED_ORIGINS (comma separated), GOOGLE_CLIENT_ID
  * Bindings: DB (D1 database)
  *
+ * Cron:     once a day, runRetention (erase deleted items after 7 days,
+ *           YouTube transcripts and snapshots after 30 days)
+ *
  * GET /health                         -> { ok, db }
  * GET /search?query=Heat&year=1995  -> { results: [{ id, title, year, posterPath, overview }] }
  * GET /movie/949                     -> { tmdbId, title, year, posterPath, director, cast, runtime, overview }
  */
 import { handleApi, HttpError } from './api.js';
+import { runRetention } from './retention.js';
 
 const TMDB = 'https://api.themoviedb.org/3';
 
@@ -43,6 +47,10 @@ async function tmdb(path, env) {
 }
 
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runRetention(env).then((r) => console.log('retention', JSON.stringify(r))));
+  },
+
   async fetch(request, env) {
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
     const origin = request.headers.get('Origin') || '';

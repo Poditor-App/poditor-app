@@ -258,3 +258,16 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--accent); }
 .feed-meta { gap: 6px; }
 .feed-description { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 640px) { .feed-header { flex-direction: column; } .feed-cover { width: 96px; height: 96px; } }
+
+/* YouTube updates (Publish tab) */
+.yt-fields { display: flex; flex-direction: column; gap: 12px; }
+.yt-field { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.yt-field.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.yt-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
+.yt-current { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; max-height: 240px; overflow-y: auto; }
+.yt-current.new { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.review { border: 2px solid var(--accent); border-radius: var(--radius); padding: 14px 16px; background: var(--accent-soft); }
+.review h3 { margin: 0; }
+.legal-links { font-size: 12px; color: var(--muted); }
+.legal-links a { color: inherit; text-decoration: underline; }
+@media (max-width: 760px) { .yt-cols { grid-template-columns: 1fr; } }

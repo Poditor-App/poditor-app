@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AppData, Episode, Show, ShowProfile } from './types.ts';
 import { nowIso, uid } from './util.ts';
+import { pruneData, stripYouTubeData } from './retention.ts';
 
 const STORAGE_KEY = 'poditor.data.v1';
 
@@ -32,7 +33,7 @@ function load(): AppData {
     if (!raw) return emptyData();
     const parsed = JSON.parse(raw) as AppData;
     if (parsed.version !== 1) return emptyData();
-    return parsed;
+    return pruneData(parsed) ?? parsed;
   } catch {
     return emptyData();
   }
@@ -78,9 +79,38 @@ export function getData(): AppData {
 
 /** Replaces all data. `fromDrive` skips saving it back to Drive. */
 export function replaceData(data: AppData, fromDrive = false) {
-  state = data;
+  const pruned = pruneData(data);
+  state = pruned ?? data;
   emit();
-  if (!fromDrive) changeHooks.forEach((h) => h(state));
+  // A pruned copy differs from what the server has, so save it back.
+  if (!fromDrive || pruned) changeHooks.forEach((h) => h(state));
+}
+
+/** Removes transcripts and YouTube snapshots older than 30 days (YouTube's storage rule). */
+export function pruneExpired() {
+  const pruned = pruneData(state);
+  if (pruned) commit(pruned);
+}
+
+/** Removes everything Poditor got from YouTube from every episode (after Disconnect YouTube). */
+export function removeYouTubeData() {
+  commit({ ...state, episodes: state.episodes.map(stripYouTubeData) });
+}
+
+/** Clears Poditor's data and settings from this browser. */
+export function clearDevice() {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('poditor.')) keys.push(k);
+  }
+  keys.forEach((k) => localStorage.removeItem(k));
+  for (let i = sessionStorage.length - 1; i >= 0; i--) {
+    const k = sessionStorage.key(i);
+    if (k && k.startsWith('poditor.')) sessionStorage.removeItem(k);
+  }
+  state = emptyData();
+  listeners.forEach((l) => l());
 }
 
 export function useData(): AppData {

@@ -2,6 +2,11 @@ name = "poditor-tmdb"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
+# Daily cleanup (worker/src/retention.js): erases deleted shows and episodes
+# after 7 days, and YouTube transcripts and snapshots after 30 days.
+[triggers]
+crons = ["17 9 * * *"]
+
 [vars]
 ALLOWED_ORIGINS = "https://studio.poditor.app,http://localhost:5173"
 # GOOGLE_CLIENT_ID is passed in by the deploy workflow from the repo's
