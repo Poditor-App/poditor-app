@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createEpisode, useData } from '../lib/store.ts';
+import { roleFor, useRole } from '../lib/team.ts';
+import { canCreateEpisode } from '../lib/permissions.ts';
 import { ALL_STATUSES, POST_STATUSES, PRE_STATUSES } from '../lib/types.ts';
 import { StatusBadge, formatDate } from '../components/bits.tsx';
 
@@ -23,6 +25,12 @@ export default function Episodes() {
     .filter((e) => !q || `${e.workingTitle} ${e.ai.chosenTitle} ${e.topic} ${e.guests}`.toLowerCase().includes(q))
     .sort((a, b) => (b.airDate || b.createdAt).localeCompare(a.airDate || a.createdAt));
 
+  useRole(showId); // re-render when roles load
+  const targetShow =
+    showId !== 'all'
+      ? canCreateEpisode(roleFor(showId)) ? showId : undefined
+      : data.shows.find((s) => canCreateEpisode(roleFor(s.id)))?.id;
+
   return (
     <>
       <div className="page-header">
@@ -30,13 +38,11 @@ export default function Episodes() {
           <h1>{showId !== 'all' && showName(showId) ? `${showName(showId)} episodes` : 'Episodes'}</h1>
           <p className="sub muted">{ALL_STATUSES.join(' → ')}</p>
         </div>
-        <button
-          className="btn primary"
-          disabled={data.shows.length === 0}
-          onClick={() => navigate(`/episodes/${createEpisode(showId !== 'all' ? showId : data.shows[0].id).id}`)}
-        >
-          New episode
-        </button>
+        {targetShow && (
+          <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(targetShow).id}`)}>
+            New episode
+          </button>
+        )}
       </div>
       <div className="row" style={{ marginBottom: 14 }}>
         <select value={showId} onChange={(e) => setShowId(e.target.value)} style={{ width: 200 }}>

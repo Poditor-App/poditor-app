@@ -1,3 +1,20 @@
+# Poditor Studio v0.4.0 (alpha): teams
+
+- **Invite your team.** Producers click **Invite team** at the top right of a show's page, enter an email and pick a role, then send the invite from their own mail app (**Email invite**) or **Copy link**. The person signs in with Google using that email and clicks **Accept** on their Dashboard or on the invite link's page. Invites expire after 14 days.
+- **Three roles, set per show.** Producer (everything, including the team and deleting the show), Talent (edits Plan, Rundown, Research and Films, views post-production, can move an episode from Idea up to Streamed) and Guest (sees the Plan and Rundown of the episodes picked for them, and can only approve them). There is no account-wide role: whoever adds a show is its Producer, and whoever is invited gets the role on the invite. Tabs you can't change open read only, with a note saying who can.
+- **Manage the team** from the new **Team** card under the **Show** card: change a role, remove someone, resend or cancel an invite, or leave a show. A show always keeps at least one Producer.
+- **Guest approvals.** Guests see an **Approve** button on their episodes. Everyone on the team sees "Approved by <name>", and a note if the plan or rundown changed after that.
+- **See who changed what.** Each tab shows who edited it last and when.
+- **Your keys stay yours.** Digital Producer uses the key of whoever clicks **Write everything**, and keys are never shared. **Request transcript** works for teammates who manage the show's YouTube channel; the transcript is then shared with the team. Updating the YouTube video from Publish is for Producers who manage the channel.
+- **Save to Drive goes to your own Drive**, in your Poditor Studio folder, whoever on the team clicks it. Existing Drive folders stay linked to the person who made them.
+- **Delete my data** now erases only the shows where you are the only Producer. Shows that have another Producer stay with their team.
+
+## Deploying
+
+- **Worker and database update (needed).** This release adds database migration `0002_teams.sql` (roles become Producer, Talent and Guest; existing owners become Producers; new tables for invites and per-person Drive links) and new Worker routes. The **Deploy Worker and database** workflow runs it on merge, since `worker/` changed. No new secrets: the TMDB token is still the Worker's only secret.
+- **Order.** Merge, let **Deploy Worker and database** finish, then let the app's Pages deploy finish. The old app keeps working against the new Worker in between.
+- **Teammates and Google sign-in.** Poditor's Google consent screen is in Testing, so each teammate's Google account must be added as a test user before they can sign in.
+
 # Poditor Studio v0.3.0 (alpha): update YouTube from the Publish tab
 
 ## Update an existing YouTube video

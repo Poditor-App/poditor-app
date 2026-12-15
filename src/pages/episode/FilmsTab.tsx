@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { Episode, Show } from '../../lib/types.ts';
 import { updateEpisode, updateShow } from '../../lib/store.ts';
+import { roleFor } from '../../lib/team.ts';
 import { TMDB_IMAGE, getFilm, searchFilms, tmdbProxyUrl, type FilmSearchResult } from '../../lib/tmdb.ts';
 import { ErrorNote } from '../../components/bits.tsx';
 
@@ -88,11 +89,15 @@ export default function FilmsTab({ episode, show }: { episode: Episode; show: Sh
       <div className="card empty">
         <h3>Film lookup is off for {show.name}</h3>
         <p>Turn it on to search TMDB for films and add their posters, directors and cast to episodes.</p>
-        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
-          <button className="btn primary" onClick={() => updateShow(show.id, { filmLookup: true })}>
-            Turn on film lookup
-          </button>
-        </div>
+        {roleFor(show.id) === 'producer' ? (
+          <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+            <button className="btn primary" onClick={() => updateShow(show.id, { filmLookup: true })}>
+              Turn on film lookup
+            </button>
+          </div>
+        ) : (
+          <p className="small muted">A producer on this show can turn it on.</p>
+        )}
       </div>
     );
   }

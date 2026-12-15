@@ -4,6 +4,7 @@
  * Google sign-in token; the Worker checks it with Google. LLM keys never go here.
  */
 import type { AppData, Episode, Show } from './types.ts';
+import type { Role } from './permissions.ts';
 import { getToken } from './google.ts';
 import { tmdbProxyUrl } from './tmdb.ts';
 
@@ -23,9 +24,39 @@ export interface Versioned<T> {
   data: T;
 }
 
+export interface DriveLink {
+  itemId: string;
+  folderId?: string;
+  docId?: string;
+}
+
+export interface Invite {
+  id: string;
+  showId: string;
+  email: string;
+  role: Role;
+  episodeIds: string[];
+  invitedBy: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Only on invites sent to me. */
+  showName?: string;
+  invitedByName?: string;
+}
+
+export interface Member {
+  email: string;
+  name: string;
+  role: Role;
+  episodeIds: string[];
+  addedAt: string;
+}
+
 export interface RemoteData {
   shows: (Versioned<Show> & { role: string })[];
   episodes: (Versioned<Episode> & { showId: string })[];
+  driveLinks?: DriveLink[];
+  invites?: Invite[];
 }
 
 const base = () => tmdbProxyUrl();
@@ -68,12 +99,14 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
   return parsed as T;
 }
 
-export const getMe = () => api<{ email: string; importedAt: string | null }>('GET', '/api/me');
+export const getMe = () => api<{ email: string; name: string; importedAt: string | null }>('GET', '/api/me');
+/** The name teammates see next to my edits and on the team list. */
+export const putMyName = (name: string) => api<{ ok: true }>('PUT', '/api/me', { name });
 export const getRemoteData = () => api<RemoteData>('GET', '/api/data');
 export const putShow = (show: Show, baseVersion: number) =>
   api<{ version: number }>('PUT', `/api/shows/${encodeURIComponent(show.id)}`, { data: show, baseVersion });
 export const putEpisode = (episode: Episode, baseVersion: number) =>
-  api<{ version: number }>('PUT', `/api/episodes/${encodeURIComponent(episode.id)}`, {
+  api<{ version: number; ignored?: string[] }>('PUT', `/api/episodes/${encodeURIComponent(episode.id)}`, {
     showId: episode.showId,
     data: episode,
     baseVersion,
@@ -91,3 +124,23 @@ export const getRss = (feedUrl: string) =>
 
 /** Erases the signed-in user's shows, episodes, memberships and account record from the database. */
 export const deleteMyData = () => api<{ shows: number; episodes: number }>('DELETE', '/api/me');
+
+// ---- Teams ----
+
+const enc = encodeURIComponent;
+export const getTeam = (showId: string) => api<{ members: Member[]; invites: Invite[] }>('GET', `/api/shows/${enc(showId)}/team`);
+export const createInvite = (showId: string, email: string, role: Role, episodeIds?: string[]) =>
+  api<{ invite: Invite }>('POST', `/api/shows/${enc(showId)}/invites`, { email, role, episodeIds });
+export const getInvite = (id: string) => api<{ invite: Invite }>('GET', `/api/invites/${enc(id)}`);
+export const acceptInvite = (id: string) => api<{ showId: string }>('POST', `/api/invites/${enc(id)}/accept`);
+export const resendInvite = (id: string) => api<{ invite: Invite }>('POST', `/api/invites/${enc(id)}/resend`);
+/** Cancels an invite (producers) or declines it (the invited person). */
+export const deleteInvite = (id: string) => api<{ ok: true }>('DELETE', `/api/invites/${enc(id)}`);
+export const updateMember = (showId: string, email: string, role: Role, episodeIds?: string[]) =>
+  api<{ ok: true }>('PUT', `/api/shows/${enc(showId)}/members/${enc(email)}`, { role, episodeIds });
+/** Removes someone from the team, or leaves it when it's my own email. */
+export const removeMember = (showId: string, email: string) =>
+  api<{ ok: true }>('DELETE', `/api/shows/${enc(showId)}/members/${enc(email)}`);
+export const approveEpisode = (id: string) => api<{ version: number }>('POST', `/api/episodes/${enc(id)}/approve`);
+export const putDriveLink = (link: DriveLink) =>
+  api<{ ok: true }>('PUT', `/api/drive-links/${enc(link.itemId)}`, { folderId: link.folderId, docId: link.docId });

@@ -156,6 +156,10 @@ export function getAccountEmail(): string {
   return auth.user?.email ?? '';
 }
 
+export function getAccountName(): string {
+  return auth.user?.name ?? '';
+}
+
 let gisLoading: Promise<void> | null = null;
 function loadGis(): Promise<void> {
   if (window.google?.accounts?.oauth2) return Promise.resolve();

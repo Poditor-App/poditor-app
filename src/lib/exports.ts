@@ -3,7 +3,9 @@ import type { Episode, Show } from './types.ts';
 import { ensureFolder, getRootFolderId, upsertFile } from './drive.ts';
 import { toSrt, toTxt } from './captions.ts';
 import { chaptersToText } from './writing.ts';
-import { updateEpisode, updateShow } from './store.ts';
+import { getDriveLink, setDriveLinkLocally } from './team.ts';
+import { putDriveLink } from './cloud.ts';
+import { syncMode } from './sync.ts';
 import { TMDB_IMAGE } from './tmdb.ts';
 
 function esc(s: string) {
@@ -48,12 +50,38 @@ export function showNotesHtml(show: Show, ep: Episode): string {
   return `<!doctype html><html><body>${parts.join('')}</body></html>`;
 }
 
+/**
+ * Where my own "Save to Drive" put a show or episode. Each person on a team
+ * saves to their own Drive, so folder and doc IDs are kept per person (in the
+ * database), never on the shared show or episode. Without the database, older
+ * IDs saved on the item itself still count.
+ */
+export function myDriveLocation(item: { id: string; driveFolderId?: string; driveDocId?: string }) {
+  const link = getDriveLink(item.id);
+  if (link || syncMode() === 'cloud') return { folderId: link?.folderId, docId: link?.docId };
+  return { folderId: item.driveFolderId, docId: item.driveDocId };
+}
+
+async function saveLink(itemId: string, folderId: string, docId?: string) {
+  const link = { itemId, folderId, docId };
+  setDriveLinkLocally(link);
+  try {
+    await putDriveLink(link);
+  } catch {
+    /* kept on this device; saved to the database next time */
+  }
+}
+
 export async function syncEpisodeToDrive(show: Show, ep: Episode): Promise<{ folderId: string; docId: string }> {
   const root = await getRootFolderId();
-  const showFolder = show.driveFolderId ?? (await ensureFolder(show.name, root));
-  if (!show.driveFolderId) updateShow(show.id, { driveFolderId: showFolder });
+  let showFolder = myDriveLocation(show).folderId;
+  if (!showFolder) {
+    showFolder = await ensureFolder(show.name, root);
+    await saveLink(show.id, showFolder);
+  }
   const name = `${ep.airDate ? `${ep.airDate} ` : ''}${ep.ai.chosenTitle || ep.workingTitle}`.slice(0, 120);
-  const epFolder = ep.driveFolderId ?? (await ensureFolder(name, showFolder));
+  const mine = myDriveLocation(ep);
+  const epFolder = mine?.folderId ?? (await ensureFolder(name, showFolder));
 
   if (ep.transcript) {
     const cues = ep.transcript.cues;
@@ -66,8 +94,8 @@ export async function syncEpisodeToDrive(show: Show, ep: Episode): Promise<{ fol
     content: showNotesHtml(show, ep),
     contentType: 'text/html',
     googleMimeType: 'application/vnd.google-apps.document',
-    existingId: ep.driveDocId,
+    existingId: mine?.docId,
   });
-  updateEpisode(ep.id, { driveFolderId: epFolder, driveDocId: doc.id });
+  await saveLink(ep.id, epFolder, doc.id);
   return { folderId: epFolder, docId: doc.id };
 }

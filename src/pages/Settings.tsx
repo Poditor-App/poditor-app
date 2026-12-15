@@ -258,9 +258,10 @@ export default function Settings() {
               <a href={PRIVACY_URL} target="_blank" rel="noreferrer noopener">Privacy Policy</a>.
             </p>
             <p className="small muted">
-              Delete my data erases your shows, episodes and account from Poditor's database right away, moves Poditor's old data file in your
-              Drive (if there is one) to the trash, clears Poditor from this browser and signs you out. Transcript and show notes exports in your
-              Drive stay yours. Shows other people own are not affected.
+              Delete my data erases, right away, every show where you are the only Producer (with its episodes and team), takes you off every
+              other show's team, and erases your account from Poditor's database. It also moves Poditor's old data file in your Drive (if there is
+              one) to the trash, clears Poditor from this browser and signs you out. Transcript and show notes exports in your Drive stay yours.
+              Shows that have another Producer stay with their team.
             </p>
             <label className="field">
               Type DELETE to confirm

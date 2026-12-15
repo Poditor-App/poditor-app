@@ -2,7 +2,7 @@ import type { Show } from '../lib/types.ts';
 import { formatDate } from './bits.tsx';
 
 /** The top of a show's page: what the podcast's RSS feed says about it. */
-export default function FeedHeader({ show, busy, onRefresh }: { show: Show; busy: boolean; onRefresh: () => void }) {
+export default function FeedHeader({ show, busy, onRefresh }: { show: Show; busy: boolean; onRefresh?: () => void }) {
   const f = show.feed;
   if (!f) return null;
   return (
@@ -35,7 +35,7 @@ export default function FeedHeader({ show, busy, onRefresh }: { show: Show; busy
             <a href={f.link} target="_blank" rel="noreferrer">Show website</a>
           )}
           <span className="muted">From the RSS feed, checked {formatDate(f.fetchedAt)}</span>
-          <button className="btn sm ghost" onClick={onRefresh} disabled={busy}>{busy ? 'Checking…' : 'Check now'}</button>
+          {onRefresh && <button className="btn sm ghost" onClick={onRefresh} disabled={busy}>{busy ? 'Checking…' : 'Check now'}</button>}
         </div>
       </div>
     </div>

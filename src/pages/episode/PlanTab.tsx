@@ -1,9 +1,13 @@
 import type { Episode } from '../../lib/types.ts';
 import { updateEpisode, useData } from '../../lib/store.ts';
+import { roleFor, useRole } from '../../lib/team.ts';
 
 export default function PlanTab({ episode }: { episode: Episode }) {
   const data = useData();
   const set = (patch: Partial<Episode>) => updateEpisode(episode.id, patch);
+  // Moving an episode to another show takes Producer on both shows.
+  const canMove = useRole(episode.showId) === 'producer';
+  const shows = data.shows.filter((s) => s.id === episode.showId || (canMove && roleFor(s.id) === 'producer'));
   return (
     <div className="grid grid-2">
       <div className="card stack">
@@ -23,8 +27,8 @@ export default function PlanTab({ episode }: { episode: Episode }) {
           </label>
           <label className="field">
             Show
-            <select value={episode.showId} onChange={(e) => set({ showId: e.target.value })}>
-              {data.shows.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <select value={episode.showId} disabled={!canMove} onChange={(e) => set({ showId: e.target.value })}>
+              {shows.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
         </div>

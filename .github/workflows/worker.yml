@@ -12,7 +12,8 @@ name: Deploy Worker and database
 on:
   push:
     branches: [main]
-    paths: ['worker/**', '.github/workflows/worker.yml']
+    # The Worker also uses the shared role rules in src/lib/permissions.ts.
+    paths: ['worker/**', 'src/lib/permissions.ts', '.github/workflows/worker.yml']
   workflow_dispatch:
 
 permissions:

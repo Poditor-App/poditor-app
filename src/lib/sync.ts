@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { getData, getSetting, onLocalChange, replaceData, setSetting } from './store.ts';
 import { loadAppData, saveAppData } from './drive.ts';
-import { getAccountEmail, isSignedIn } from './google.ts';
+import { getAccountEmail, getAccountName, isSignedIn } from './google.ts';
 import {
   ApiError,
   backendAvailable,
@@ -18,8 +18,11 @@ import {
   getRemoteData,
   importData,
   putEpisode,
+  putMyName,
   putShow,
 } from './cloud.ts';
+import { clearTeamData, roleFor, setTeamData } from './team.ts';
+import { canEditShow, hasAllowedChange } from './permissions.ts';
 import { combineForImport, key, mergeRemote, pendingChanges, type Known } from './merge.ts';
 import type { AppData, Episode, Show } from './types.ts';
 
@@ -31,6 +34,10 @@ const listeners = new Set<() => void>();
 function set(next: Partial<typeof status>) {
   status = { ...status, message: undefined, ...next };
   listeners.forEach((l) => l());
+}
+
+export function syncMode(): SyncMode {
+  return status.mode;
 }
 
 export function useSyncStatus() {
@@ -117,9 +124,24 @@ async function pushOnce(mySession: number) {
   }
   set({ state: 'saving' });
   let note: string | undefined;
+  let refresh = false;
   for (const c of changes) {
     if (mySession !== session) return;
     const k = key(c.kind, c.id);
+    const prev = known.get(k);
+    if (c.op === 'put' && prev) {
+      // Skip saves the server would refuse or ignore for my role on this show,
+      // such as an automatic feed check by Talent. The server copy comes back on the next refresh.
+      const role = roleFor(c.kind === 'show' ? c.id : (c.record as Episode).showId);
+      const allowed =
+        c.kind === 'show'
+          ? canEditShow(role)
+          : role === 'producer' || hasAllowedChange(JSON.parse(prev.json), c.record as unknown as Record<string, unknown>, role);
+      if (!allowed) {
+        known.set(k, { version: prev.version, json: c.json! });
+        continue;
+      }
+    }
     try {
       if (c.op === 'put') {
         const res =
@@ -140,6 +162,12 @@ async function pushOnce(mySession: number) {
       if (err instanceof ApiError && err.status === 409) {
         applyServerCopy(c.kind, c.id, (err.body.current as { version: number; data: Show | Episode }) ?? null);
         note = 'Someone changed this on another device, so Poditor loaded the newer copy.';
+      } else if (err instanceof ApiError && err.status === 403) {
+        // My role doesn't allow this. Stop retrying and load the team's copy.
+        if (c.op === 'put') known.set(k, { version: c.baseVersion, json: c.json! });
+        else known.delete(k);
+        note = err.message;
+        refresh = true;
       } else if (err instanceof ApiError && (err.status === 410 || err.status === 404) && c.op === 'put' && c.baseVersion > 0) {
         applyServerCopy(c.kind, c.id, null);
         note = 'An item was deleted on another device.';
@@ -152,6 +180,7 @@ async function pushOnce(mySession: number) {
     }
   }
   set({ state: 'saved', at: new Date().toISOString(), message: note });
+  if (refresh) void refreshFromServer();
 }
 
 function schedulePush() {
@@ -179,6 +208,7 @@ export async function refreshFromServer() {
     if (mySession !== session) return;
     const merged = mergeRemote(getData(), remote, known);
     known = merged.known;
+    setTeamData(remote);
     replaceData({ ...merged.data, updatedAt: new Date().toISOString() }, true);
     schedulePush();
   } catch (err) {
@@ -192,6 +222,8 @@ async function startCloud(mySession: number) {
   const local = owner && owner !== email ? null : getData();
 
   const me = await getMe();
+  const name = getAccountName();
+  if (name && name !== me.name) void putMyName(name).catch(() => undefined);
   if (!me.importedAt) {
     // One time: bring over everything saved in v0.1 (Drive file and this browser).
     let drive: AppData | null = null;
@@ -213,6 +245,7 @@ async function startCloud(mySession: number) {
   known = new Map();
   const merged = mergeRemote(emptyData(), remote, known);
   known = merged.known;
+  setTeamData(remote);
   replaceData({ ...merged.data, updatedAt: new Date().toISOString() }, true);
   const message = status.message;
   set({ state: 'saved', at: new Date().toISOString(), message });
@@ -253,6 +286,7 @@ export async function startSync() {
 
 export function stopSync() {
   session++;
+  clearTeamData();
   clearTimeout(timer);
   clearTimeout(retryTimer);
   known = new Map();
