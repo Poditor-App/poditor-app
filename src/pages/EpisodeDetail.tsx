@@ -13,6 +13,11 @@ import PublishTab from './episode/PublishTab.tsx';
 
 type Tab = 'plan' | 'rundown' | 'research' | 'films' | 'transcript' | 'writing' | 'publish';
 
+const GROUPS = [
+  { id: 'pre', label: 'Pre-production' },
+  { id: 'post', label: 'Post-production' },
+] as const;
+
 export default function EpisodeDetail() {
   const { episodeId } = useParams();
   const episode = useEpisode(episodeId);
@@ -57,13 +62,25 @@ export default function EpisodeDetail() {
       </div>
 
       <div className="tabs" role="tablist">
-        {tabs.map((t, i) => (
-          <span key={t.id} style={{ display: 'contents' }}>
-            {i > 0 && tabs[i - 1].group !== t.group && <span style={{ width: 1, background: 'var(--border)', margin: '8px 6px' }} />}
-            <button role="tab" className={`tab${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          </span>
+        {GROUPS.map((g) => (
+          <div key={g.id} className="tab-group" role="presentation">
+            <span className="tab-group-label" aria-hidden="true">{g.label}</span>
+            <div className="tab-group-tabs" role="presentation">
+              {tabs
+                .filter((t) => t.group === g.id)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    className={`tab${tab === t.id ? ' active' : ''}`}
+                    onClick={() => setTab(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+            </div>
+          </div>
         ))}
       </div>
 
