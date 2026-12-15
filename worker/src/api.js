@@ -12,6 +12,7 @@
  * PUT    /api/episodes/:id       { showId, data, baseVersion }  -> { version }
  * DELETE /api/episodes/:id                                      -> { ok }
  * POST   /api/import             { shows, episodes }            -> { shows, episodes }  (once per user)
+ * GET    /api/rss?url=...                                       -> { xml, fetchedAt }  (a podcast feed, for the show header)
  *
  * A PUT whose baseVersion is not the stored version gets 409 with the stored
  * copy, so a stale tab or device can't overwrite newer work.
@@ -254,6 +255,36 @@ async function importData(env, email, body) {
   return { shows: showCount, episodes: episodeCount };
 }
 
+const MAX_FEED_BYTES = 8_000_000;
+
+/** Fetches a podcast RSS feed for a signed-in user. Browsers can't read other sites' feeds directly. */
+async function fetchFeed(raw) {
+  let feedUrl;
+  try {
+    feedUrl = new URL(raw);
+  } catch {
+    throw new HttpError(400, 'That RSS link is not a valid web address.');
+  }
+  if (!['http:', 'https:'].includes(feedUrl.protocol)) throw new HttpError(400, 'Use an http or https RSS link.');
+  let res;
+  try {
+    res = await fetch(feedUrl.toString(), {
+      headers: { Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.5', 'User-Agent': 'PoditorStudio/0.2 (+https://poditor.app)' },
+      redirect: 'follow',
+      cf: { cacheTtl: 900, cacheEverything: true },
+    });
+  } catch {
+    throw new HttpError(502, "Couldn't reach that RSS feed.");
+  }
+  if (!res.ok) throw new HttpError(502, `The RSS feed answered with an error (${res.status}).`);
+  const declared = Number(res.headers.get('Content-Length') || 0);
+  if (declared > MAX_FEED_BYTES) throw new HttpError(413, 'That RSS feed is too large.');
+  const xml = await res.text();
+  if (xml.length > MAX_FEED_BYTES) throw new HttpError(413, 'That RSS feed is too large.');
+  if (!/<rss[\s>]|<feed[\s>]/i.test(xml.slice(0, 5000))) throw new HttpError(422, "That link doesn't look like an RSS feed.");
+  return { xml, fetchedAt: now() };
+}
+
 /** Routes /api/* requests. Returns [status, body]. */
 export async function handleApi(request, env, url) {
   if (!env.DB) throw new HttpError(503, 'The Poditor database is not connected to this Worker yet.');
@@ -267,6 +298,7 @@ export async function handleApi(request, env, url) {
   }
   if (path === '/api/data' && method === 'GET') return getData(env, email);
   if (path === '/api/import' && method === 'POST') return importData(env, email, await readBody(request));
+  if (path === '/api/rss' && method === 'GET') return fetchFeed(url.searchParams.get('url') || '');
 
   const m = path.match(/^\/api\/(shows|episodes)\/([^/]+)$/);
   if (m) {

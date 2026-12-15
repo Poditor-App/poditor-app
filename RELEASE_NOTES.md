@@ -1,3 +1,9 @@
+# Poditor Studio v0.2.0, part 2: show header and labeled tabs
+
+- **Show header from the podcast feed.** Paste the show's RSS feed link on the show page (in Spotify for Creators it's under Settings > Distribution) and click **Load feed**. The top of the show page then shows the cover art, title, host, description, categories, explicit flag, episode count, and the latest episode with its date. Poditor checks the feed again when you open the page, at most once an hour, or when you click **Check now**.
+- **Episodes marked Published from the feed.** When an episode's final title, YouTube title or working title matches an episode in the feed, Poditor marks it Published and shows the feed link on its Publish tab.
+- **Labeled episode tabs.** The tabs on an episode are grouped under **Pre-production** (Plan, Rundown, Research, Films) and **Post-production** (Replay & transcript, Digital Producer, Publish).
+
 # Poditor Studio v0.2.0, part 1: backend
 
 ## Data moves to Poditor's database

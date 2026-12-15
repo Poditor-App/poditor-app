@@ -85,3 +85,6 @@ export const importData = (data: Pick<AppData, 'shows' | 'episodes'>) =>
     shows: data.shows,
     episodes: data.episodes,
   });
+
+export const getRss = (feedUrl: string) =>
+  api<{ xml: string; fetchedAt: string }>('GET', `/api/rss?url=${encodeURIComponent(feedUrl)}`);

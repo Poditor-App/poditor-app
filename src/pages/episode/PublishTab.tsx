@@ -5,7 +5,7 @@ import { syncEpisodeToDrive } from '../../lib/exports.ts';
 import { docUrl, folderUrl } from '../../lib/drive.ts';
 import { isSignedIn } from '../../lib/google.ts';
 import { uid } from '../../lib/util.ts';
-import { ErrorNote } from '../../components/bits.tsx';
+import { ErrorNote, formatDate } from '../../components/bits.tsx';
 
 export default function PublishTab({ episode, show }: { episode: Episode; show: Show }) {
   const [newItem, setNewItem] = useState('');
@@ -42,6 +42,16 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
             <p className="small muted">{done} of {items.length} done. Ticking the last one marks the episode Published.</p>
           </div>
         </div>
+        {episode.published && (
+          <p className="notice small" style={{ marginBottom: 12 }}>
+            In the podcast feed{episode.published.date ? ` since ${formatDate(episode.published.date)}` : ''}:{' '}
+            {episode.published.link ? (
+              <a href={episode.published.link} target="_blank" rel="noreferrer">{episode.published.title}</a>
+            ) : (
+              episode.published.title
+            )}
+          </p>
+        )}
         <div className="progress" style={{ marginBottom: 12 }}><div style={{ width: `${pct}%` }} /></div>
         {items.map((i) => (
           <div key={i.id} className={`check-item${i.done ? ' done' : ''}`}>
