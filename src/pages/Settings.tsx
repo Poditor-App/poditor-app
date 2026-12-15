@@ -114,7 +114,10 @@ export default function Settings() {
               <>
                 <p>Signed in as {auth.user.email}.</p>
                 <p className="small muted">
-                  Data is saved to a {ROOT_FOLDER_NAME} folder in your Drive. Status: {sync.state}
+                  {sync.mode === 'cloud'
+                    ? `Shows and episodes are saved to Poditor's database. Exports (transcripts, show notes) go to a ${ROOT_FOLDER_NAME} folder in your Drive.`
+                    : `Data is saved to a ${ROOT_FOLDER_NAME} folder in your Drive.`}{' '}
+                  Status: {sync.state}
                   {sync.message ? ` (${sync.message})` : ''}.
                 </p>
               </>

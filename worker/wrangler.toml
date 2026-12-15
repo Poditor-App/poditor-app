@@ -4,6 +4,16 @@ compatibility_date = "2026-12-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://studio.poditor.app,http://localhost:5173"
+# GOOGLE_CLIENT_ID is passed in by the deploy workflow from the repo's
+# VITE_GOOGLE_CLIENT_ID variable, so it only lives in one place.
+
+# The deploy workflow fills in database_id by looking the database up by name
+# (and creates it the first time).
+[[d1_databases]]
+binding = "DB"
+database_name = "poditor"
+database_id = "DATABASE_ID"
+migrations_dir = "migrations"
 
 # The TMDB token is a secret. Set it with:
 #   npx wrangler secret put TMDB_TOKEN

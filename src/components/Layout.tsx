@@ -7,12 +7,13 @@ import { useSyncStatus } from '../lib/sync.ts';
 
 function SyncLabel() {
   const s = useSyncStatus();
+  const where = s.mode === 'cloud' ? 'Poditor' : 'Drive';
   const text: Record<string, string> = {
     off: 'Saved on this device only',
-    loading: 'Loading from Drive…',
-    saving: 'Saving to Drive…',
-    saved: 'Saved to Drive',
-    error: 'Drive sync failed',
+    loading: s.mode ? `Loading from ${where}…` : 'Loading…',
+    saving: `Saving to ${where}…`,
+    saved: `Saved to ${where}`,
+    error: s.mode === 'cloud' ? 'Not saved yet, retrying' : 'Drive sync failed',
   };
   return (
     <span className="small muted" title={s.message}>
