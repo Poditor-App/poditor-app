@@ -8,9 +8,9 @@ import type { AppData } from './types.ts';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const FOLDER = 'application/vnd.google-apps.folder';
-export const ROOT_FOLDER_NAME = 'poditor studio';
-/** Name used before the lowercase rename; renamed on first use. */
-const OLD_ROOT_FOLDER_NAME = 'Poditor Studio';
+export const ROOT_FOLDER_NAME = 'Poditor Studio';
+/** Lowercase name used in v0.2.1; renamed to the capitalized name on first use. */
+const OLD_ROOT_FOLDER_NAME = 'poditor studio';
 const DATA_FILE = 'poditor-data.json';
 
 interface DriveFile {

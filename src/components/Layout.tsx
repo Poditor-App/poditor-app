@@ -32,7 +32,7 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
       <aside className="sidebar">
         <div className="brand">
           <img src="/favicon.svg" alt="" />
-          poditor studio
+          Poditor Studio
         </div>
         <NavLink to="/" end className={cls}>Dashboard</NavLink>
         <NavLink to="/shows" end className={cls}>Shows</NavLink>
