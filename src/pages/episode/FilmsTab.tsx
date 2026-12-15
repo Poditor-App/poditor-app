@@ -1,62 +1,161 @@
-import { useState } from 'react';
-import type { Episode } from '../../lib/types.ts';
-import { updateEpisode } from '../../lib/store.ts';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import type { Episode, Show } from '../../lib/types.ts';
+import { updateEpisode, updateShow } from '../../lib/store.ts';
 import { TMDB_IMAGE, getFilm, searchFilms, tmdbProxyUrl, type FilmSearchResult } from '../../lib/tmdb.ts';
 import { ErrorNote } from '../../components/bits.tsx';
 
-export default function FilmsTab({ episode }: { episode: Episode }) {
-  const [query, setQuery] = useState('');
-  const [year, setYear] = useState('');
-  const [results, setResults] = useState<FilmSearchResult[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+/** "Heat 1995" or "Heat (1995)" searches for Heat from 1995. */
+function splitYear(text: string): { title: string; year?: string } {
+  const m = text.trim().match(/^(.*?)[\s(]+((?:19|20)\d{2})\)?$/);
+  return m && m[1].trim().length >= 2 ? { title: m[1].trim(), year: m[2] } : { title: text.trim() };
+}
 
-  async function search() {
-    if (!query.trim()) return;
-    setBusy(true);
-    setError('');
-    try {
-      setResults(await searchFilms(query.trim(), year.trim() || undefined));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
+export default function FilmsTab({ episode, show }: { episode: Episode; show: Show }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<FilmSearchResult[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const requestId = useRef(0);
+  const listId = useId();
+
+  // Search as you type, a moment after the last keystroke.
+  useEffect(() => {
+    const { title, year } = splitYear(query);
+    if (title.length < 2 || !tmdbProxyUrl()) {
+      requestId.current++;
+      setResults([]);
       setBusy(false);
+      return;
     }
-  }
+    const id = ++requestId.current;
+    setBusy(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await searchFilms(title, year);
+        if (id !== requestId.current) return;
+        setResults(found);
+        setActive(0);
+        setOpen(true);
+        setError('');
+      } catch (e) {
+        if (id === requestId.current) setError((e as Error).message);
+      } finally {
+        if (id === requestId.current) setBusy(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   async function add(id: number) {
     setError('');
+    setAdding(id);
     try {
       const film = await getFilm(id);
       updateEpisode(episode.id, (e) => ({ films: [...e.films.filter((f) => f.tmdbId !== id), film] }));
       setResults([]);
+      setOpen(false);
       setQuery('');
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setAdding(null);
     }
   }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' && results.length) {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => (i + 1) % results.length);
+    } else if (e.key === 'ArrowUp' && results.length) {
+      e.preventDefault();
+      setActive((i) => (i - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter' && open && results[active]) {
+      e.preventDefault();
+      void add(results[active].id);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  }
+
+  const showList = open && results.length > 0;
+
+  if (!show.filmLookup) {
+    return (
+      <div className="card empty">
+        <h3>Film lookup is off for {show.name}</h3>
+        <p>Turn it on to search TMDB for films and add their posters, directors and cast to episodes.</p>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+          <button className="btn primary" onClick={() => updateShow(show.id, { filmLookup: true })}>
+            Turn on film lookup
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const { title: typed } = splitYear(query);
 
   return (
     <div className="grid grid-2">
       <div className="card stack">
         <h2>Find a film</h2>
         {!tmdbProxyUrl() && <p className="notice small">Film lookup needs the TMDB Worker. Add its URL in Settings.</p>}
-        <div className="row">
-          <input type="text" placeholder="Film title" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} style={{ flex: 1 }} />
-          <input type="text" placeholder="Year" value={year} onChange={(e) => setYear(e.target.value)} style={{ width: 80 }} />
-          <button className="btn" onClick={search} disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+        <div className="combo">
+          <input
+            type="text"
+            placeholder="Start typing a film title, e.g. Heat or Heat 1995"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={onKeyDown}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-activedescendant={showList ? `${listId}-${active}` : undefined}
+            aria-autocomplete="list"
+            aria-label="Search for a film"
+          />
+          {showList && (
+            <ul className="combo-list" id={listId} role="listbox">
+              {results.map((r, i) => (
+                <li
+                  key={r.id}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={i === active ? 'active' : ''}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    void add(r.id);
+                  }}
+                >
+                  {r.posterPath ? <img src={`${TMDB_IMAGE}${r.posterPath}`} alt="" /> : <span className="combo-noposter" />}
+                  <span className="combo-text">
+                    <span className="combo-title">{r.title}</span>
+                    {r.year && <span className="muted"> ({r.year})</span>}
+                  </span>
+                  {adding === r.id && <span className="small muted">Adding…</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
+        <p className="small muted" aria-live="polite">
+          {busy
+            ? 'Searching…'
+            : typed.length >= 2 && !results.length && !error
+              ? 'No films found. Try another spelling, or add the year.'
+              : 'Use the arrow keys and Enter, or click a film to add it.'}
+        </p>
         <ErrorNote error={error} />
-        {results.map((r) => (
-          <div key={r.id} className="row" style={{ alignItems: 'flex-start' }}>
-            {r.posterPath ? <img src={`${TMDB_IMAGE}${r.posterPath}`} alt="" style={{ width: 46, borderRadius: 4 }} /> : <div style={{ width: 46 }} />}
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 550 }}>{r.title} {r.year && <span className="muted">({r.year})</span>}</div>
-              <div className="small muted" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.overview}</div>
-            </div>
-            <button className="btn sm" onClick={() => add(r.id)}>Add</button>
-          </div>
-        ))}
         <p className="small muted">Film data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </div>
       <div className="card">

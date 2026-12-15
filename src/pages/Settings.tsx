@@ -135,19 +135,20 @@ export default function Settings() {
               </div>
             )}
             <p className="small muted">
-              The Google account holds your Drive data. The YouTube channel can be a different one, like a Brand
-              Account, and Google asks which channel to use when you connect.
+              Your Google account is how you sign in, and where transcript and show notes exports are saved in Drive. The
+              YouTube channel can be a different one, like a Brand Account, and Google asks which channel to use when you
+              connect.
             </p>
-            <p className="small muted">YouTube access is read-only in practice: Poditor lists your videos and requests caption files. It never uploads, edits or deletes anything.</p>
+            <p className="small muted">Poditor uses YouTube to list your videos and request caption files.</p>
           </div>
 
           <div className="card stack">
-            <h2>Film lookup</h2>
+            <h2>Poditor server</h2>
             <label className="field">
-              TMDB Worker URL
+              Poditor Worker URL
               <input type="url" placeholder="https://poditor-tmdb.example.workers.dev" value={tmdb} onChange={(e) => setTmdb(e.target.value)} onBlur={() => setSetting('tmdbProxyUrl', tmdb.trim())} />
               <span className="hint">
-                {tmdbProxyUrl() ? `Using ${tmdbProxyUrl()}` : 'Not set.'} Leave empty to use the build default.
+                {tmdbProxyUrl() ? `Using ${tmdbProxyUrl()}.` : 'Not set.'} Used for film lookup and saving to Poditor. Leave empty to use the build default.
               </span>
             </label>
           </div>
