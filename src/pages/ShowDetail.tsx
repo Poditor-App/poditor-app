@@ -6,8 +6,13 @@ import { hasYouTube, isSignedIn } from '../lib/google.ts';
 import { ErrorNote, StatusBadge, formatDate } from '../components/bits.tsx';
 import type { ShowProfile } from '../lib/types.ts';
 import { refreshFeed } from '../lib/rss.ts';
-import { useSyncStatus } from '../lib/sync.ts';
+import { refreshFromServer, useSyncStatus } from '../lib/sync.ts';
 import FeedHeader from '../components/FeedHeader.tsx';
+import { InviteDialog, TeamCard } from '../components/Team.tsx';
+import { useRole } from '../lib/team.ts';
+import { canCreateEpisode, canEditShow, canManageTeam } from '../lib/permissions.ts';
+import { getAccountEmail } from '../lib/google.ts';
+import { removeMember } from '../lib/cloud.ts';
 
 export default function ShowDetail() {
   const { showId } = useParams();
@@ -20,6 +25,11 @@ export default function ShowDetail() {
   const [feedError, setFeedError] = useState('');
   const [feedNote, setFeedNote] = useState('');
   const sync = useSyncStatus();
+  const role = useRole(showId);
+  const editable = canEditShow(role);
+  const teams = sync.mode === 'cloud';
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [teamKey, setTeamKey] = useState(0);
 
   async function checkFeed() {
     if (!show) return;
@@ -39,7 +49,8 @@ export default function ShowDetail() {
   // Check the feed when the page opens, at most once an hour.
   const stale = !!show?.rssUrl && (!show.feed || Date.now() - new Date(show.feed.fetchedAt).getTime() > 60 * 60 * 1000);
   useEffect(() => {
-    if (stale && sync.mode === 'cloud' && isSignedIn()) void checkFeed();
+    // Only producers save the show, so only they refresh it automatically.
+    if (stale && sync.mode === 'cloud' && isSignedIn() && editable) void checkFeed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show?.id, sync.mode]);
 
@@ -80,14 +91,41 @@ export default function ShowDetail() {
           <h1>{show.name.trim() || 'Untitled show'}</h1>
           <p className="sub muted">{episodes.length} episodes</p>
         </div>
-        <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(show.id).id}`)}>
-          New episode
-        </button>
+        <div className="row">
+          {teams && canManageTeam(role) && (
+            <button className="btn" onClick={() => setInviteOpen(true)}>
+              Invite team
+            </button>
+          )}
+          {canCreateEpisode(role) && (
+            <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(show.id).id}`)}>
+              New episode
+            </button>
+          )}
+        </div>
       </div>
 
-      <FeedHeader show={show} busy={feedBusy} onRefresh={checkFeed} />
+      {teams && canManageTeam(role) && (
+        <InviteDialog
+          show={show}
+          episodes={episodes}
+          open={inviteOpen}
+          onClose={(changed) => {
+            setInviteOpen(false);
+            if (changed) setTeamKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      <FeedHeader show={show} busy={feedBusy} onRefresh={editable ? checkFeed : undefined} />
       {feedNote && <p className="notice" style={{ marginBottom: 16 }}>{feedNote}</p>}
 
+      {role === 'guest' ? (
+        <GuestEpisodes episodes={episodes} />
+      ) : (
+      <>
+      {!editable && <p className="notice small" style={{ marginBottom: 16 }}>You can view this show's settings. Ask a producer to make changes.</p>}
+      <fieldset className="locked" disabled={!editable}>
       <div className="grid grid-2">
         <div className="card stack">
           <h2>Show</h2>
@@ -184,9 +222,25 @@ export default function ShowDetail() {
           </label>
         </div>
       </div>
+      </fieldset>
+
+      {teams && (
+        <div style={{ marginTop: 16 }}>
+          <TeamCard
+            show={show}
+            episodes={episodes}
+            canManage={canManageTeam(role)}
+            reloadKey={teamKey}
+            onLeft={() => {
+              void refreshFromServer();
+              navigate('/shows');
+            }}
+          />
+        </div>
+      )}
 
       <div className="grid grid-2" style={{ marginTop: 16 }}>
-        <div className="card stack">
+        <fieldset className="locked" disabled={!editable}><div className="card stack">
           <h2>Publish checklist</h2>
           <label className="field">
             <span className="hint">One step per line. New episodes start with this list.</span>
@@ -197,7 +251,7 @@ export default function ShowDetail() {
               onBlur={(e) => updateShow(show.id, { checklistTemplate: e.target.value.split('\n').map((t) => t.trim()).filter(Boolean) })}
             />
           </label>
-        </div>
+        </div></fieldset>
         <div className="card">
           <div className="card-header"><h2>Episodes</h2></div>
           {episodes.length === 0 ? (
@@ -218,9 +272,27 @@ export default function ShowDetail() {
         </div>
       </div>
 
+      </>
+      )}
+
       <div className="row" style={{ marginTop: 24 }}>
         <span className="spacer" />
-        <button
+        {role === 'guest' && (
+          <button
+            className="btn danger"
+            onClick={() => {
+              if (confirm(`Leave ${show.name}? You'll lose access to it.`)) {
+                void removeMember(show.id, getAccountEmail()).then(() => {
+                  void refreshFromServer();
+                  navigate('/shows');
+                });
+              }
+            }}
+          >
+            Leave show
+          </button>
+        )}
+        {editable && <button
           className="btn danger"
           onClick={() => {
             if (confirm(`Delete ${show.name} and its ${episodes.length} episodes from Poditor? They are removed now and erased for good after 7 days. Files already in Drive stay there.`)) {
@@ -230,8 +302,28 @@ export default function ShowDetail() {
           }}
         >
           Delete show
-        </button>
+        </button>}
       </div>
     </>
+  );
+}
+
+function GuestEpisodes({ episodes }: { episodes: ReturnType<typeof useData>['episodes'] }) {
+  return (
+    <div className="card">
+      <div className="card-header"><h2>Your episodes</h2></div>
+      <p className="small muted" style={{ marginBottom: 12 }}>You're a guest on this show. Open an episode to see its plan and rundown, and approve them.</p>
+      <div className="stack">
+        {episodes.map((e) => (
+          <Link key={e.id} to={`/episodes/${e.id}`} className="row" style={{ color: 'inherit' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 550 }}>{e.workingTitle}</div>
+              <div className="small muted">{formatDate(e.airDate) || 'No air date'}</div>
+            </div>
+            <StatusBadge status={e.status} />
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

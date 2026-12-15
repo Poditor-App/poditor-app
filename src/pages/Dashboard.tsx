@@ -2,6 +2,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { createEpisode, useData } from '../lib/store.ts';
 import { POST_STATUSES, PRE_STATUSES } from '../lib/types.ts';
 import { StatusBadge, formatDate } from '../components/bits.tsx';
+import { PendingInvites } from '../components/Invites.tsx';
+import { roleFor, useInvites } from '../lib/team.ts';
+import { canCreateEpisode } from '../lib/permissions.ts';
 
 export default function Dashboard() {
   const data = useData();
@@ -12,9 +15,13 @@ export default function Dashboard() {
   const published = data.episodes.filter((e) => e.status === 'Published');
   const upcoming = [...pre].sort((a, b) => (a.airDate || '9999').localeCompare(b.airDate || '9999')).slice(0, 6);
   const finishing = [...post].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
+  useInvites(); // re-render when roles or invites load
+  const newEpisodeShow = data.shows.find((s) => canCreateEpisode(roleFor(s.id)));
 
   if (data.shows.length === 0) {
     return (
+      <>
+      <PendingInvites />
       <div className="card empty">
         <h3>Add your first show</h3>
         <p>Each show links to its YouTube channel and has its own style for titles and descriptions.</p>
@@ -27,6 +34,7 @@ export default function Dashboard() {
           </button>
         </div>
       </div>
+      </>
     );
   }
 
@@ -37,10 +45,13 @@ export default function Dashboard() {
           <h1>Dashboard</h1>
           <p className="sub muted">What's coming up and what still needs finishing.</p>
         </div>
-        <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(data.shows[0].id).id}`)}>
-          New episode
-        </button>
+        {newEpisodeShow && (
+          <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(newEpisodeShow.id).id}`)}>
+            New episode
+          </button>
+        )}
       </div>
+      <PendingInvites />
       <div className="grid grid-3" style={{ marginBottom: 16 }}>
         <div className="card stat"><div className="muted">In pre-production</div><div className="value">{pre.length}</div></div>
         <div className="card stat"><div className="muted">In post-production</div><div className="value">{post.length}</div></div>

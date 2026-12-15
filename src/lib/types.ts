@@ -140,6 +140,10 @@ export interface Episode {
   published?: { title: string; date: string; guid: string; link?: string };
   /** Where this episode is published, one record per provider (see providers/types.ts). */
   destinations?: Destinations;
+  /** Written by the server: who last changed each part of the episode. */
+  edits?: Partial<Record<string, { by: string; email?: string; at: string }>>;
+  /** Written by the server: guests who approved the plan and rundown, by email. */
+  approvals?: Record<string, { name: string; at: string }>;
   createdAt: string;
   updatedAt: string;
 }

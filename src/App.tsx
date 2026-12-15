@@ -8,6 +8,7 @@ import ShowDetail from './pages/ShowDetail.tsx';
 import Episodes from './pages/Episodes.tsx';
 import EpisodeDetail from './pages/EpisodeDetail.tsx';
 import Settings from './pages/Settings.tsx';
+import InvitePage from './pages/InvitePage.tsx';
 import { useAuth } from './lib/google.ts';
 import { getSetting, pruneExpired, setSetting } from './lib/store.ts';
 import { startSync, stopSync } from './lib/sync.ts';
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/episodes" element={<Episodes />} />
         <Route path="/episodes/:episodeId" element={<EpisodeDetail />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/invite/:inviteId" element={<InvitePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

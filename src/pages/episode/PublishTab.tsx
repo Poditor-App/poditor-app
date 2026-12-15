@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import type { Episode, Show } from '../../lib/types.ts';
 import { updateEpisode } from '../../lib/store.ts';
-import { syncEpisodeToDrive } from '../../lib/exports.ts';
+import { myDriveLocation, syncEpisodeToDrive } from '../../lib/exports.ts';
+import { useDriveLink } from '../../lib/team.ts';
+import { LockedNote } from '../../components/TeamBits.tsx';
 import { docUrl, folderUrl } from '../../lib/drive.ts';
 import { isSignedIn } from '../../lib/google.ts';
 import { uid } from '../../lib/util.ts';
 import { ErrorNote, formatDate } from '../../components/bits.tsx';
 import YouTubeCard from './YouTubeCard.tsx';
 
-export default function PublishTab({ episode, show }: { episode: Episode; show: Show }) {
+export default function PublishTab({ episode, show, readOnly = false }: { episode: Episode; show: Show; readOnly?: boolean }) {
   const [newItem, setNewItem] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useDriveLink(episode.id); // re-render when my Drive location changes
+  const drive = myDriveLocation(episode);
   const items = episode.checklist;
   const done = items.filter((i) => i.done).length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
@@ -36,9 +40,12 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-    <YouTubeCard episode={episode} />
+    {readOnly && <LockedNote />}
+    <fieldset className="locked" disabled={readOnly}>
+      <YouTubeCard episode={episode} />
+    </fieldset>
     <div className="grid grid-2">
-      <div className="card">
+      <fieldset className="locked" disabled={readOnly}><div className="card">
         <div className="card-header">
           <div>
             <h2>Publish checklist</h2>
@@ -78,21 +85,21 @@ export default function PublishTab({ episode, show }: { episode: Episode; show: 
             style={{ flex: 1 }}
           />
         </div>
-      </div>
+      </div></fieldset>
 
       <div className="card stack">
         <h2>Google Drive</h2>
         <p className="muted small">
-          Saves this episode into Poditor Studio / {show.name} / {episode.airDate ? `${episode.airDate} ` : ''}
+          Saves this episode into your own Drive: Poditor Studio / {show.name} / {episode.airDate ? `${episode.airDate} ` : ''}
           {episode.ai.chosenTitle || episode.workingTitle}: the transcript as TXT and SRT, and a show notes Google Doc with the
           titles, summary, description, chapters, keywords, plan and film details.
         </p>
         <div className="row">
           <button className="btn primary" onClick={sync} disabled={busy || !isSignedIn()}>
-            {busy ? 'Saving…' : episode.driveFolderId ? 'Update in Drive' : 'Save to Drive'}
+            {busy ? 'Saving…' : drive.folderId ? 'Update in Drive' : 'Save to Drive'}
           </button>
-          {episode.driveFolderId && <a href={folderUrl(episode.driveFolderId)} target="_blank" rel="noreferrer noopener">Open folder</a>}
-          {episode.driveDocId && <a href={docUrl(episode.driveDocId)} target="_blank" rel="noreferrer noopener">Open show notes</a>}
+          {drive.folderId && <a href={folderUrl(drive.folderId)} target="_blank" rel="noreferrer noopener">Open folder</a>}
+          {drive.docId && <a href={docUrl(drive.docId)} target="_blank" rel="noreferrer noopener">Open show notes</a>}
         </div>
         {!isSignedIn() && <p className="notice small">Sign in with Google to save to Drive.</p>}
         <ErrorNote error={error} />

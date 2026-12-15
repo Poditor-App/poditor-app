@@ -3,6 +3,7 @@
  * - shows and episodes deleted more than 7 days ago are erased for good;
  * - transcripts fetched from YouTube more than 30 days ago are removed, and
  * - YouTube metadata snapshots older than 30 days are removed,
+ * - expired invites and Drive links to erased items are removed,
  * because YouTube's developer policies let apps keep that data for 30 days.
  * The app applies the same 30-day rule in the browser (src/lib/retention.ts).
  * All work happens in SQL so it fits the free plan's CPU limit.
@@ -38,6 +39,10 @@ export async function runRetention(env, now = Date.now()) {
        WHERE EXISTS (
          SELECT 1 FROM json_each(episodes.data, '${snapshots}') AS s WHERE json_extract(s.value, '$.at') < ?1)`,
     ).bind(youtubeCutoff, BY, ts),
+    env.DB.prepare('DELETE FROM invites WHERE expires_at < ? OR show_id NOT IN (SELECT id FROM shows WHERE deleted_at IS NULL)').bind(ts),
+    env.DB.prepare(
+      `DELETE FROM drive_links WHERE item_id NOT IN (SELECT id FROM shows) AND item_id NOT IN (SELECT id FROM episodes)`,
+    ),
   ]);
   const changes = results.map((r) => r.meta?.changes ?? 0);
   return {
@@ -45,5 +50,6 @@ export async function runRetention(env, now = Date.now()) {
     erasedShows: changes[3],
     transcriptsRemoved: changes[4],
     snapshotsPruned: changes[5],
+    invitesRemoved: changes[6],
   };
 }

@@ -2,7 +2,7 @@
 
 A small Cloudflare Worker with two jobs:
 
-1. **Data API** (`/api/...`): saves shows and episodes in a Cloudflare D1 database called `poditor`. Every request carries the person's Google sign-in. The Worker asks Google who the token belongs to, checks it was issued to Poditor's client ID, and only returns shows that person is a member of.
+1. **Data API** (`/api/...`): saves shows and episodes in a Cloudflare D1 database called `poditor`. Every request carries the person's Google sign-in. The Worker asks Google who the token belongs to, checks it was issued to Poditor's client ID, and only returns shows that person is on the team of. Each show's team has Producers, Talent and Guests; the rules for what each role can change live in `src/lib/permissions.ts`, shared with the app, and the Worker applies them on every save. Team invites are stored here too; Poditor sends no email itself.
 2. **Film lookup** (`/search`, `/movie/:id`): keeps the TMDB key on Cloudflare instead of in the browser or this repo.
 
 AI provider keys never reach the Worker or the database.
@@ -27,6 +27,10 @@ After the first deploy, the Worker URL (for example `https://poditor-tmdb.<your-
 ## TMDB token (film lookup)
 
 Get the **API Read Access Token** from https://www.themoviedb.org/settings/api and add it as a Worker secret, either in the Cloudflare dashboard (**Workers & Pages > poditor-tmdb > Settings > Variables and Secrets**, type Secret, name `TMDB_TOKEN`) or with `npx wrangler secret put TMDB_TOKEN`. Secrets stay in place across deploys.
+
+## Tests
+
+`npm test` in the repo root runs the data API against an in-memory copy of the database (`worker/test/`), including the migrations.
 
 ## Local testing
 

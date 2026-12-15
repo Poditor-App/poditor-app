@@ -1,7 +1,7 @@
 /**
  * The shape every publishing integration follows. Each provider lists only the
  * capabilities it really supports, and the UI checks the list before showing a
- * control. YouTube is the only provider in v0.3.0.
+ * control. YouTube is the only provider so far.
  */
 export type Capability =
   | 'connect'
