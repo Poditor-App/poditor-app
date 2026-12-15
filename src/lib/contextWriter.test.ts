@@ -72,7 +72,37 @@ test('keywords start with the film and skip avoided words', () => {
 });
 
 test('says what to add when there is nothing to work from', () => {
-  const empty = { ...episode, workingTitle: '', topic: '', films: [], guests: '', rundown: [], notes: '' } as Episode;
+  const empty = { ...episode, workingTitle: '', topic: '', films: [], guests: '', rundown: [], notes: '', transcript: undefined } as Episode;
   assert.throws(() => contextTitles({ ...show, profile: { ...show.profile, titleFormat: '' } }, empty));
   assert.throws(() => contextChapters(empty));
+});
+
+test('the transcript alone is enough for every section', () => {
+  const said = (start: number, text: string) => ({ start, end: start + 8, text });
+  const cues = [];
+  for (let t = 0; t < 1800; t += 30) {
+    const part = t < 600 ? 'the bank heist was wild and the bank heist score' : t < 1200 ? 'that diner scene with the coffee and the diner scene talk' : 'our final verdict on the ending and the final verdict vote';
+    cues.push(said(t, part));
+  }
+  const bare = {
+    ...episode, workingTitle: 'Untitled episode', topic: '', guests: '', notes: '', rundown: [], films: [],
+    videoTitle: '', transcript: { cues },
+  } as unknown as Episode;
+  const plain = { ...show, profile: { ...show.profile, titleFormat: '' } };
+  const titles = contextTitles(plain, bare);
+  assert.ok(titles.length >= 2);
+  assert.match(titles.join(' '), /Bank Heist|Diner Scene|Final Verdict/);
+  assert.match(contextSummary(plain, bare), /^On this episode of Popcorn Tribunal: /);
+  assert.match(contextDescription(plain, bare), /In this episode:\n- /);
+  const ch = contextChapters(bare);
+  assert.deepEqual(ch.map((c) => c.start), [0, 600, 1200]);
+  assert.equal(ch[0].title, 'Intro');
+  assert.match(ch[1].title, /Diner Scene/);
+  assert.match(ch[2].title, /Final Verdict/);
+  assert.ok(contextKeywords(plain, bare).includes('bank heist'));
+});
+
+test('uses the replay title when the working title was never set', () => {
+  const ep = { ...episode, workingTitle: 'Untitled episode', films: [], topic: '', videoTitle: 'Heat live review' } as unknown as Episode;
+  assert.ok(contextTitles({ ...show, profile: { ...show.profile, titleFormat: '' } }, ep).includes('Heat live review'));
 });
