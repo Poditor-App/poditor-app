@@ -28,7 +28,7 @@ export default function EpisodeDetail() {
     { id: 'plan', label: 'Plan', group: 'pre' },
     { id: 'rundown', label: 'Rundown', group: 'pre' },
     { id: 'research', label: 'Research', group: 'pre' },
-    ...(show.filmLookup ? [{ id: 'films' as Tab, label: 'Films', group: 'pre' as const }] : []),
+    { id: 'films', label: 'Films', group: 'pre' },
     { id: 'transcript', label: 'Replay & transcript', group: 'post' },
     { id: 'writing', label: 'Digital Producer', group: 'post' },
     { id: 'publish', label: 'Publish', group: 'post' },
@@ -70,7 +70,7 @@ export default function EpisodeDetail() {
       {tab === 'plan' && <PlanTab episode={episode} />}
       {tab === 'rundown' && <RundownTab episode={episode} />}
       {tab === 'research' && <ResearchTab episode={episode} />}
-      {tab === 'films' && <FilmsTab episode={episode} />}
+      {tab === 'films' && <FilmsTab episode={episode} show={show} />}
       {tab === 'transcript' && <TranscriptTab episode={episode} show={show} />}
       {tab === 'writing' && <WritingTab episode={episode} show={show} />}
       {tab === 'publish' && <PublishTab episode={episode} show={show} />}
