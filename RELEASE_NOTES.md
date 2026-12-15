@@ -1,6 +1,7 @@
 # poditor studio v0.2.1: name
 
 - **The app is now "poditor studio", all lowercase**, in the sidebar, the sign-in page, the browser tab and the Drive folder.
+- **Opus Nexus typeface.** The wordmark, page titles and card titles use Tony's Opus Nexus (Regular), served from the app itself. Body text stays the system font. Opus Nexus has no numbers or most punctuation yet, so those characters in a heading show in the system font. When the Bold file is ready it drops into public/fonts with no other change.
 - **Drive folder renamed.** The first time the app opens your Drive, it renames your existing "Poditor Studio" folder to "poditor studio". Nothing inside it moves.
 
 # Poditor Studio v0.2.0, part 2: show header and labeled tabs
