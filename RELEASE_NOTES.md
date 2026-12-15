@@ -1,3 +1,11 @@
+# Poditor Studio v0.4.2 (alpha): Digital Producer fix
+
+- **The transcript alone is now enough.** Before, Digital Producer stopped with "Add a working title, topic or film" when an episode had a transcript but an empty Plan, because new episodes start as "Untitled episode" and only the Plan and Films were used for titles, summaries and descriptions. Now:
+  - Titles, the Spotify summary and the YouTube description use the things said most in the transcript when the Plan is empty.
+  - The replay's YouTube title stands in for the working title until you set one.
+  - Chapters work without a Rundown: the video is split into parts of about 10 minutes, each named by what was said most in it.
+- When there really is nothing to work from, the message now says to request the transcript or fill in the Plan.
+
 # Poditor Studio v0.4.1 (alpha): Digital Producer works without AI
 
 - **Write everything works with no AI account.** Digital Producer builds each section from what the episode already has: the Plan, Rundown, Films and transcript, shaped by the show's Writing profile. Nothing leaves the browser.

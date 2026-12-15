@@ -85,9 +85,54 @@ function mainSegments(episode: Episode): Segment[] {
   return episode.rundown.filter((s) => clean(s.title) && !INTRO_OUTRO.test(clean(s.title)));
 }
 
+/** The working title, or the YouTube replay's title when the working title was never set. */
 function workingTitle(episode: Episode): string {
   const t = clean(episode.workingTitle);
-  return /^untitled/i.test(t) ? '' : t;
+  if (t && !/^untitled/i.test(t)) return t;
+  return clean(episode.videoTitle ?? '');
+}
+
+function titleCase(s: string): string {
+  return s.replace(/\b([a-z])([a-z']*)/g, (_, a: string, b: string) => a.toUpperCase() + b);
+}
+
+const NOTHING = 'Request the transcript on the Replay & transcript tab, or add a working title, topic or film on the Plan or Films tab, so Digital Producer has something to work from.';
+
+/** Counts the words and two-word phrases said most in a stretch of transcript. */
+function termCounts(ws: string[]): { words: Map<string, number>; pairs: Map<string, number> } {
+  const counts = new Map<string, number>();
+  const pairs = new Map<string, number>();
+  const ok = (w?: string) => !!w && w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w);
+  ws.forEach((w, i) => {
+    if (!ok(w)) return;
+    counts.set(w, (counts.get(w) ?? 0) + 1);
+    const n = ws[i + 1];
+    if (ok(n) && n !== w) pairs.set(`${w} ${n}`, (pairs.get(`${w} ${n}`) ?? 0) + 1);
+  });
+  return { words: counts, pairs };
+}
+
+/** The main things talked about in the transcript, most said first. */
+function transcriptTopics(episode: Episode, limit = 8): string[] {
+  const cues = episode.transcript?.cues ?? [];
+  if (!cues.length) return [];
+  const { words: counts, pairs } = termCounts(cueWords(cues).flat());
+  const out: string[] = [];
+  const used = new Set<string>();
+  [...pairs]
+    .filter(([, n]) => n >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([p]) => {
+      const [a, b] = p.split(' ');
+      if (out.length >= 4 || used.has(a) || used.has(b)) return;
+      out.push(p);
+      used.add(a).add(b);
+    });
+  [...counts]
+    .filter(([w, n]) => n >= 3 && !used.has(w))
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([w]) => out.push(w));
+  return out.slice(0, limit);
 }
 
 /** Fills a show's Title format. Supports {film}, {year}, {show}, {title}, {guest}, {topic} and the "Film Title (Year)" example. */
@@ -136,6 +181,14 @@ export function contextTitles(show: Show, episode: Episode): string[] {
   if (guests.length) options.push(`${film?.title || title || topic || show.name} with ${listJoin(guests.slice(0, 2))}`);
   if (segs[0] && (film || title)) options.push(`${film?.title || title}: ${clean(segs[0].title)}`);
   if (title && film) options.push(`${title} | ${show.name}`);
+  const topics = transcriptTopics(episode, 4).map(titleCase);
+  if (topics.length) {
+    const lead = film?.title || title;
+    if (lead) options.push(`${lead}: ${listJoin(topics.slice(0, 2))}`);
+    options.push(`${listJoin(topics.slice(0, 3))} | ${show.name}`);
+    options.push(`${topics[0]} | ${show.name}`);
+    if (topics.length > 1) options.push(listJoin(topics.slice(0, 2)));
+  }
 
   const seen = new Set<string>();
   const out: string[] = [];
@@ -147,7 +200,7 @@ export function contextTitles(show: Show, episode: Episode): string[] {
     out.push(t);
     if (out.length === 5) break;
   }
-  if (!out.length) throw new Error('Add a working title, topic or film on the Plan or Films tab so Digital Producer has something to work from.');
+  if (!out.length) throw new Error(NOTHING);
   return out;
 }
 
@@ -177,7 +230,9 @@ function opening(show: Show, episode: Episode): string {
   } else if (topic) {
     parts.push(`On this episode of ${show.name}: ${punctuate(topic)}`);
   } else if (workingTitle(episode)) {
-    parts.push(`On this episode of ${show.name}: ${workingTitle(episode)}.`);
+    parts.push(`On this episode of ${show.name}: ${punctuate(workingTitle(episode))}`);
+  } else if (transcriptTopics(episode).length) {
+    parts.push(`On this episode of ${show.name}: ${listJoin(transcriptTopics(episode, 3).map(titleCase))}.`);
   }
   if (guests.length) parts.push(`Joined by ${listJoin(guests)}.`);
   return parts.join(' ');
@@ -200,9 +255,10 @@ export function contextSummary(show: Show, episode: Episode): string {
   const notes = notesText(episode);
   const p2: string[] = [];
   if (segs.length) p2.push(`The episode covers ${listJoin(segs)}.`);
+  else if (transcriptTopics(episode).length > 3) p2.push(`Also talked about: ${listJoin(transcriptTopics(episode).slice(3))}.`);
   notes.forEach((n) => p2.push(asSentence(n)));
   const text = [p1, p2.join(' ')].filter(Boolean).join('\n\n');
-  if (!text) throw new Error('Add a topic, notes, rundown or film so Digital Producer has something to work from.');
+  if (!text) throw new Error(NOTHING);
   return fitSentences(text, show.profile.summaryMaxChars);
 }
 
@@ -210,10 +266,11 @@ export function contextDescription(show: Show, episode: Episode): string {
   const max = show.profile.descriptionMaxChars;
   const p1 = opening(show, episode);
   const notes = notesText(episode).map(asSentence).join(' ');
-  const segs = mainSegments(episode).map((s) => {
+  let segs = mainSegments(episode).map((s) => {
     const pts = clean(s.points.split('\n')[0] ?? '');
     return `- ${clean(s.title)}${pts ? `: ${pts}` : ''}`;
   });
+  if (!segs.length) segs = transcriptTopics(episode, 6).map((t) => `- ${titleCase(t)}`);
   const filmLines = episode.films.length > 1
     ? episode.films.map((f) => `- ${filmLabel(f)}${f.director ? `, directed by ${f.director}` : ''}`)
     : [];
@@ -234,7 +291,7 @@ export function contextDescription(show: Show, episode: Episode): string {
     else segCount--;
     text = build(segCount, filmCount);
   }
-  if (!text) throw new Error('Add a topic, notes, rundown or film so Digital Producer has something to work from.');
+  if (!text) throw new Error(NOTHING);
   return fitSentences(text, max);
 }
 
@@ -249,8 +306,9 @@ function cueWords(cues: Cue[]): string[][] {
  */
 export function contextChapters(episode: Episode): Chapter[] {
   const segs = episode.rundown.filter((s) => clean(s.title));
-  if (!segs.length) throw new Error('Add segments on the Rundown tab so Digital Producer can build chapters.');
   const cues = episode.transcript?.cues ?? [];
+  if (!segs.length && cues.length) return transcriptChapters(cues);
+  if (!segs.length) throw new Error('Add segments on the Rundown tab, or request the transcript, so Digital Producer can build chapters.');
   const duration = cues.length ? cues[cues.length - 1].end : 0;
   const plannedTotal = segs.reduce((n, s) => n + Math.max(0, s.minutes || 0), 0) * 60;
   const scale = duration && plannedTotal ? duration / plannedTotal : 1;
@@ -290,6 +348,51 @@ export function contextChapters(episode: Episode): Chapter[] {
     const m = Math.floor((start % 3600) / 60);
     const sec = Math.floor(start % 60);
     raw.push({ time: `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, title: clean(s.title).slice(0, 60) });
+  });
+  return normalizeChapters(raw, duration);
+}
+
+/**
+ * Chapters from the transcript alone: splits the video into even parts of
+ * about 10 minutes and names each by the words said most in it compared with
+ * the rest of the video.
+ */
+function transcriptChapters(cues: Cue[]): Chapter[] {
+  const duration = cues[cues.length - 1].end;
+  const n = Math.max(1, Math.min(12, Math.round(duration / 600)));
+  const cw = cueWords(cues);
+  const parts: { start: number; ws: string[] }[] = [];
+  for (let i = 0; i < n; i++) parts.push({ start: 0, ws: [] });
+  cues.forEach((c, i) => {
+    const k = Math.min(n - 1, Math.floor((c.start / duration) * n));
+    if (!parts[k].ws.length) parts[k].start = c.start;
+    parts[k].ws.push(...cw[i]);
+  });
+  const stats = parts.map((p) => termCounts(p.ws));
+  const df = new Map<string, number>();
+  stats.forEach((st) => new Set([...st.words.keys(), ...st.pairs.keys()]).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));
+  const usedLabels = new Set<string>();
+  const raw: { time: string; title: string }[] = [];
+  parts.forEach((p, i) => {
+    if (!p.ws.length) return;
+    let title = i === 0 ? 'Intro' : '';
+    if (!title) {
+      const score = (t: string, count: number) => count * Math.log(1 + n / (df.get(t) ?? 1));
+      const cands = [
+        ...[...stats[i].pairs].filter(([, c]) => c >= 2).map(([t, c]) => [t, score(t, c) * 1.5] as const),
+        ...[...stats[i].words].filter(([, c]) => c >= 2).map(([t, c]) => [t, score(t, c)] as const),
+      ].sort((a, b) => b[1] - a[1]);
+      const picked: string[] = [];
+      for (const [t] of cands) {
+        if (usedLabels.has(t) || picked.some((x) => x.split(' ').some((w) => t.split(' ').includes(w)))) continue;
+        picked.push(t);
+        if (picked.length === 2 || t.includes(' ')) break;
+      }
+      picked.forEach((t) => usedLabels.add(t));
+      title = picked.length ? listJoin(picked.map(titleCase)) : `Part ${i + 1}`;
+    }
+    const s = Math.floor(p.start);
+    raw.push({ time: `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, title: title.slice(0, 60) });
   });
   return normalizeChapters(raw, duration);
 }
@@ -335,6 +438,6 @@ export function contextKeywords(show: Show, episode: Episode): string[] {
       .forEach(([w]) => add(w));
   }
   const keywords = out.slice(0, 15);
-  if (!keywords.length) throw new Error('Add a film, topic or transcript so Digital Producer can pick keywords.');
+  if (!keywords.length) throw new Error(NOTHING);
   return keywords;
 }
