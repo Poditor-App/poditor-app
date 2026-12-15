@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createEpisode, deleteShow, updateShow, useData, useShow } from '../lib/store.ts';
 import { getSourceName } from '../lib/youtube.ts';
 import { hasYouTube, isSignedIn } from '../lib/google.ts';
 import { ErrorNote, StatusBadge, formatDate } from '../components/bits.tsx';
 import type { ShowProfile } from '../lib/types.ts';
+import { refreshFeed } from '../lib/rss.ts';
+import { useSyncStatus } from '../lib/sync.ts';
+import FeedHeader from '../components/FeedHeader.tsx';
 
 export default function ShowDetail() {
   const { showId } = useParams();
@@ -13,6 +16,32 @@ export default function ShowDetail() {
   const navigate = useNavigate();
   const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState('');
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [feedError, setFeedError] = useState('');
+  const [feedNote, setFeedNote] = useState('');
+  const sync = useSyncStatus();
+
+  async function checkFeed() {
+    if (!show) return;
+    setFeedBusy(true);
+    setFeedError('');
+    setFeedNote('');
+    try {
+      const marked = await refreshFeed(show);
+      if (marked) setFeedNote(`Marked ${marked} episode${marked === 1 ? '' : 's'} as Published because they're in the feed.`);
+    } catch (e) {
+      setFeedError((e as Error).message);
+    } finally {
+      setFeedBusy(false);
+    }
+  }
+
+  // Check the feed when the page opens, at most once an hour.
+  const stale = !!show?.rssUrl && (!show.feed || Date.now() - new Date(show.feed.fetchedAt).getTime() > 60 * 60 * 1000);
+  useEffect(() => {
+    if (stale && sync.mode === 'cloud' && isSignedIn()) void checkFeed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show?.id, sync.mode]);
 
   if (!show) return <div className="card empty"><h3>Show not found</h3><Link to="/shows">Back to shows</Link></div>;
   const episodes = data.episodes
@@ -56,6 +85,9 @@ export default function ShowDetail() {
         </button>
       </div>
 
+      <FeedHeader show={show} busy={feedBusy} onRefresh={checkFeed} />
+      {feedNote && <p className="notice" style={{ marginBottom: 16 }}>{feedNote}</p>}
+
       <div className="grid grid-2">
         <div className="card stack">
           <h2>Show</h2>
@@ -79,6 +111,26 @@ export default function ShowDetail() {
             />
             <span className="hint">Used to list the show's stream replays when you request a transcript. Read only.</span>
           </label>
+          <label className="field">
+            Podcast RSS feed
+            <input
+              type="url"
+              placeholder="https://anchor.fm/s/…/podcast/rss"
+              value={show.rssUrl ?? ''}
+              onChange={(e) => updateShow(show.id, { rssUrl: e.target.value })}
+            />
+            <span className="hint">
+              Fills in the show header and marks episodes Published once they're in the feed. In Spotify for Creators it's under
+              Settings &gt; Distribution.
+            </span>
+          </label>
+          <div className="row">
+            <button className="btn" disabled={!show.rssUrl?.trim() || feedBusy || !isSignedIn()} onClick={checkFeed}>
+              {feedBusy ? 'Loading feed…' : show.feed ? 'Reload feed' : 'Load feed'}
+            </button>
+            {!isSignedIn() && <span className="small muted">Sign in with Google to load the feed.</span>}
+          </div>
+          <ErrorNote error={feedError} />
           <div className="row">
             <button className="btn" disabled={!show.youtubeSource.trim() || lookingUp || !isSignedIn()} onClick={fillChannelName}>
               {lookingUp ? 'Looking up…' : 'Use channel name'}

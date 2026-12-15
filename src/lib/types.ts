@@ -31,7 +31,32 @@ export interface Show {
   filmLookup: boolean;
   checklistTemplate: string[];
   driveFolderId?: string;
+  /** The show's podcast RSS feed (Spotify for Creators: Settings > Distribution). */
+  rssUrl?: string;
+  /** What Poditor last read from the feed, for the show header. */
+  feed?: FeedSummary;
   createdAt: string;
+}
+
+export interface FeedEpisode {
+  guid: string;
+  title: string;
+  pubDate: string; // ISO
+  link?: string;
+}
+
+export interface FeedSummary {
+  title: string;
+  author: string;
+  description: string;
+  image?: string;
+  link?: string;
+  categories: string[];
+  explicit: boolean;
+  language?: string;
+  episodeCount: number;
+  latest?: FeedEpisode;
+  fetchedAt: string;
 }
 
 export interface Segment {
@@ -111,6 +136,8 @@ export interface Episode {
   checklist: ChecklistItem[];
   driveFolderId?: string;
   driveDocId?: string;
+  /** Set when the episode was found in the show's RSS feed. */
+  published?: { title: string; date: string; guid: string; link?: string };
   createdAt: string;
   updatedAt: string;
 }
