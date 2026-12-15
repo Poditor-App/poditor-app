@@ -1,6 +1,6 @@
 <img src="public/logo-512.png" alt="Poditor logo" width="72">
 
-# poditor studio
+# Poditor Studio
 
 Plan podcast episodes, pull the stream replay's transcript from YouTube, and write the titles, summaries, descriptions and chapters from it. Runs at **https://studio.poditor.app**. The marketing site lives in [poditor-site](https://github.com/poditor/poditor-site).
 
@@ -25,7 +25,7 @@ The Worker checks every data request's Google sign-in with Google and only retur
 
 1. Go to https://console.cloud.google.com and create a project called **Poditor**.
 2. Under **APIs & Services > Library**, enable **YouTube Data API v3** and **Google Drive API**.
-3. Under **Google Auth Platform** (the OAuth consent screen), choose **External**, fill in the app name (poditor studio), support email, and the home page `https://poditor.app`. Leave it in **Testing**.
+3. Under **Google Auth Platform** (the OAuth consent screen), choose **External**, fill in the app name (Poditor Studio), support email, and the home page `https://poditor.app`. Leave it in **Testing**.
 4. Under **Audience > Test users**, add every Google account that will sign in. For channel captions, that is the account that owns or manages each YouTube channel.
 5. Under **Data access**, add these scopes:
    - `.../auth/drive.file`

@@ -1,3 +1,8 @@
+# Poditor Studio v0.2.2: capitalized name
+
+- **The app is now "Poditor Studio"** (and "Poditor" for short), with capitals, in the sidebar, the sign-in page, the browser tab and the Publish tab. Domains, repo names and file names stay lowercase.
+- **Drive folder renamed back.** The first time the app opens your Drive, it renames a "poditor studio" folder to "Poditor Studio". Nothing inside it moves, and no second folder is made.
+
 # poditor studio v0.2.1: name
 
 - **The app is now "poditor studio", all lowercase**, in the sidebar, the sign-in page, the browser tab and the Drive folder.
