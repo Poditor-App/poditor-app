@@ -1,3 +1,62 @@
+# Poditor Studio v0.5.0 (alpha): Digital Producer settings
+
+## Where it lives
+
+- **Settings > Digital Producer**, a new card under **AI provider**. A **Show** picker at the top chooses whose rules you are editing. Each show keeps its own rules, because Popcorn Tribunal titles lead with a film and Lock Stock & Talk titles may not.
+- **Copy rules from** another show fills in a new show's rules in one click.
+- The **Writing profile** card on a show's page is replaced by a short **Digital Producer** card with an **Edit rules** button that opens Settings on that show. **Film lookup (TMDB) for this show** moves to the **Show** card.
+- Everything you already set carries over: **Tone**, **Title format**, **Words to avoid**, **Title max**, **Summary max** and **Description max** become the first rules for each show.
+- Rules are saved with the show, so your team uses the same ones. Producers edit them. Talent and Guests see them read only.
+
+## The rules
+
+Every rule is plain text or a simple choice you can read and change. No AI is needed for any of it.
+
+- **Title patterns.** An ordered list, for example `{film} ({year}) | {show}` or `{topic}: {segment}`. Pieces you can use: {film}, {year}, {show}, {title}, {topic}, {guest}, {segment} and {talked about} (the phrase said most in the transcript). Digital Producer fills each pattern in order and skips any whose pieces are missing. The default list leads with the film or topic.
+- **Guest credit.** Where guest names go: **Description only** (default), **End of title** ("with Name"), **Featuring** ("ft. Name") or **Never**. Names no longer lead a title.
+- **Always use.** Words or lines that should appear, such as the show name in every description or a hashtag.
+- **Never use.** The old Words to avoid list. Any title, summary or keyword containing one is dropped.
+- **Swap words.** Pairs like "movie > film" or "review > breakdown", applied to everything Digital Producer writes.
+- **Tone.** Concrete choices instead of a mood: **Voice** (we, the hosts, or the show name), **Questions in titles** on or off, **Exclamation marks** on or off, an **Opening line** (default "On this episode of {show}:") and a **Sign-off** (for example "New episodes every Tuesday."). The free-text Tone note stays and is passed to AI when Use AI is on.
+- **Description structure.** For the **Spotify summary** and the **YouTube description** separately: blocks you can reorder or switch off. Opening line, Notes, In this episode (Rundown), Films discussed, Guests, Sign-off and a **Links** block of fixed text (socials, Patreon, website).
+- **Length limits.** **Title max**, **Summary max**, **Description max**, plus **Chapter title max**.
+- **Preview.** Pick an episode and see what the current rules write, before you save.
+
+## Start from past episodes (optional)
+
+- Paste a batch of past titles and descriptions into **Learn from past episodes**. Digital Producer reads them and suggests rules: the title pattern you use most (for example the " | Popcorn Tribunal" ending or "Film (Year)"), typical length, the sign-off and links block you repeat, how guests are credited, and words you never use.
+- Each suggestion shows the examples it came from, with **Add** and **Skip**. Nothing changes until you add it.
+- The pasted text is not kept and is never copied into new titles. It only proposes rules you can read.
+
+## Name spelling fixes in the transcript
+
+- After **Request transcript**, Digital Producer checks the transcript against a list of names it knows: the cast, character names, director and writers of every film on the **Films** tab, the episode's **Guests**, the show's hosts, and a **Names** list you keep in Settings > Digital Producer (recurring names, places, inside jokes).
+- It matches by sound and spelling, so "Robert Patson" finds Robert Pattinson and "Shan Conry" finds Sean Connery, even when the name is split across two caption lines.
+- Matches appear on the **Transcript** card as **Name fixes**: "Shan Conry > Sean Connery, 4 times", with **Accept**, **Reject** and **Accept all**. Accepted fixes are used for titles, summaries, descriptions, chapters and keywords, and with Use AI on.
+- Fixes change Poditor's copy only. Nothing is sent to YouTube.
+- What it will miss:
+  - Names that are not on any list. A director mentioned in passing for a film that is not on the Films tab is left alone unless you add it to **Names**.
+  - Names mangled past recognition ("rob pat in son" can work, "rubber pass" won't).
+  - Single surnames that are also common words (Stone, Heath, Pine, Hardy). Those are only suggested when the first name or film is close by, and never applied without Accept.
+  - Ordinary misheard words. This fixes names, it is not a general spell checker.
+  - Non-English names match less reliably, because sound matching is built for English.
+- Writers and character names come from TMDB through the Poditor Worker, which only sends director and top 10 cast today, so this needs a small Worker update. Films added before the update get writers the next time they are opened.
+
+## Title options card
+
+- Titles come from your **Title patterns**, so the first option leads with the film or topic.
+- The first descriptive option is preselected. A replay title that is only a date or "live stream" is never used as a title or preselected.
+- A note under the options: "Written from your Digital Producer rules. Use AI writes fresher phrasing." Without a provider it links to **AI provider** in Settings.
+
+## With AI
+
+- AI stays optional. With **Use AI** on, every rule is sent to the AI as instructions, and **Never use**, **Swap words** and the length limits are still applied to what comes back.
+
+## Deploying
+
+- App update plus a small **Worker** update (writers and character names from TMDB, and name fixes saved with the episode). The **Deploy Worker and database** workflow runs on merge. No database migration and no new secrets: rules are stored with the show.
+- **Order.** Merge, let **Deploy Worker and database** finish, then let the app's Pages deploy finish.
+
 # Poditor Studio v0.4.2 (alpha): Digital Producer fix
 
 - **The transcript alone is now enough.** Before, Digital Producer stopped with "Add a working title, topic or film" when an episode had a transcript but an empty Plan, because new episodes start as "Untitled episode" and only the Plan and Films were used for titles, summaries and descriptions. Now:

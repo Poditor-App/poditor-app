@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import type { Episode, Show } from '../../lib/types.ts';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { findNameFixes, withNameFixes } from '../../lib/nameFix.ts';
+import type { Episode, NameFix, Show } from '../../lib/types.ts';
 import { updateEpisode, updateShow } from '../../lib/store.ts';
 import { fetchTranscript, listRecentVideos, parseVideoId, resolvePlaylistId, type VideoSummary } from '../../lib/youtube.ts';
 import { cleanCues, toParagraphs, toSrt, toTxt, wordCount } from '../../lib/captions.ts';
@@ -54,7 +56,19 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
     });
 
   const base = slugify(episode.ai.chosenTitle || episode.workingTitle);
-  const t = episode.transcript;
+  const raw = episode.transcript;
+  // The transcript as Digital Producer reads it: accepted name fixes applied.
+  const t = useMemo(() => withNameFixes(episode).transcript, [episode]);
+  const suggestions = useMemo(() => (raw ? findNameFixes(show, episode) : []), [raw, show, episode]);
+  const accepted = (episode.nameFixes ?? []).filter((f) => f.status === 'accepted');
+  const decide = (list: { from: string; to: string }[], status: NameFix['status']) =>
+    updateEpisode(episode.id, (e) => {
+      const keys = new Set(list.map((f) => `${f.from}|${f.to}`));
+      const kept = (e.nameFixes ?? []).filter((f) => !keys.has(`${f.from}|${f.to}`));
+      return { nameFixes: [...kept, ...list.map((f) => ({ from: f.from, to: f.to, status }))] };
+    });
+  const undo = (f: NameFix) =>
+    updateEpisode(episode.id, (e) => ({ nameFixes: (e.nameFixes ?? []).filter((x) => !(x.from === f.from && x.to === f.to)) }));
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -149,6 +163,39 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
             </button>
           </div>
         </div>
+        {t && (suggestions.length > 0 || accepted.length > 0) && (
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <b>Name fixes</b>
+              {suggestions.length > 1 && (
+                <button className="btn sm" onClick={() => decide(suggestions, 'accepted')}>Accept all</button>
+              )}
+            </div>
+            <p className="small muted">
+              Names in the captions that look misspelled, checked against the films' cast, characters, director and writers, the guests and the{' '}
+              <Link to={`/settings?show=${show.id}#digital-producer`}>Names in Digital Producer settings</Link>. Accepted fixes are used for everything
+              Digital Producer writes. YouTube's captions are not changed.
+            </p>
+            {suggestions.map((f) => (
+              <div key={`${f.from}|${f.to}`} className="name-fix">
+                <span style={{ flex: 1 }}>
+                  <s className="muted">{f.from}</s> {'>'} <b>{f.to}</b>
+                  <span className="small muted">, {f.count} {f.count === 1 ? 'time' : 'times'}, first at {formatTimestamp(f.at, true)}</span>
+                </span>
+                <button className="btn sm primary" onClick={() => decide([f], 'accepted')}>Accept</button>
+                <button className="btn sm ghost" onClick={() => decide([f], 'rejected')}>Reject</button>
+              </div>
+            ))}
+            {accepted.map((f) => (
+              <div key={`a|${f.from}|${f.to}`} className="name-fix">
+                <span style={{ flex: 1 }} className="small">
+                  Fixed: {f.from} {'>'} {f.to}
+                </span>
+                <button className="btn sm ghost" onClick={() => undo(f)}>Undo</button>
+              </div>
+            ))}
+          </div>
+        )}
         {!t ? (
           <p className="muted">
             Poditor requests the captions YouTube made for the replay, then removes the repeated words that live auto

@@ -285,3 +285,17 @@ dialog.modal::backdrop { background: rgb(0 0 0 / 0.45); }
 dialog.modal .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .episode-picks { max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
 fieldset:disabled a.btn { pointer-events: none; opacity: 0.55; }
+
+/* Settings > Digital Producer */
+#digital-producer h3 { font-size: 14px; margin: 0; }
+#digital-producer section + section, #digital-producer fieldset section + section { border-top: 1px solid var(--border); padding-top: 14px; }
+#digital-producer fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.dp-block { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 8px; }
+.dp-suggestion { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.dp-example { padding: 4px 8px; border-radius: 6px; background: var(--surface-2); white-space: pre-wrap; }
+.dp-preview { padding: 12px; border-radius: 8px; background: var(--surface-2); }
+.dp-preview ol { margin: 4px 0 0; padding-left: 20px; }
+.dp-preview p { margin: 4px 0 0; }
+.pre { white-space: pre-wrap; }
+.dp-save { position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 2px; border-top: 1px solid var(--border); }
+.name-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; }

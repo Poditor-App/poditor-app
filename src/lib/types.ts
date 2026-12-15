@@ -11,13 +11,48 @@ export const PRE_STATUSES: EpisodeStatus[] = ['Idea', 'Planned', 'Scheduled'];
 export const POST_STATUSES: EpisodeStatus[] = ['Streamed', 'Transcribed', 'Ready', 'Published'];
 export const ALL_STATUSES: EpisodeStatus[] = [...PRE_STATUSES, ...POST_STATUSES];
 
+export type GuestCredit = 'description' | 'end' | 'featuring' | 'never';
+export type Voice = 'we' | 'hosts' | 'show';
+export type BlockId = 'opening' | 'guests' | 'notes' | 'rundown' | 'films' | 'signoff' | 'links';
+export interface DescBlock {
+  id: BlockId;
+  on: boolean;
+}
+
+/**
+ * A show's Digital Producer rules (Settings > Digital Producer). The first six
+ * fields date from the old Writing profile. The rest are optional so older
+ * saves still load; rulesOf() in dpRules.ts fills in the defaults.
+ */
 export interface ShowProfile {
+  /** Free-text tone note, passed to AI when Use AI is on. */
   tone: string;
+  /** Old single Title format. Becomes the first title pattern. */
   titleFormat: string;
+  /** Never use: comma separated. */
   avoidWords: string;
   titleMaxChars: number;
   summaryMaxChars: number;
   descriptionMaxChars: number;
+  titlePatterns?: string[];
+  guestCredit?: GuestCredit;
+  /** Always use: one word or line per line. */
+  alwaysUse?: string;
+  /** Swap words: one "from > to" pair per line. */
+  swapWords?: string;
+  voice?: Voice;
+  allowQuestions?: boolean;
+  allowExclamations?: boolean;
+  openingLine?: string;
+  signOff?: string;
+  links?: string;
+  summaryBlocks?: DescBlock[];
+  descriptionBlocks?: DescBlock[];
+  chapterTitleMax?: number;
+  /** The show's hosts, one per line or comma separated. Used for name fixes. */
+  hosts?: string;
+  /** Extra names for name fixes, one per line. */
+  names?: string;
 }
 
 export interface Show {
@@ -79,6 +114,9 @@ export interface Film {
   posterPath?: string | null;
   director?: string;
   cast: string[];
+  /** Writers and character names. Missing on films added before v0.5.0. */
+  writers?: string[];
+  characters?: string[];
   runtime?: number | null;
   overview?: string;
 }
@@ -95,6 +133,13 @@ export interface Transcript {
   language: string;
   cues: Cue[];
   fetchedAt: string;
+}
+
+export interface NameFix {
+  /** What the captions say, lower case, words separated by single spaces. */
+  from: string;
+  to: string;
+  status: 'accepted' | 'rejected';
 }
 
 export interface Chapter {
@@ -132,6 +177,8 @@ export interface Episode {
   videoId?: string;
   videoTitle?: string;
   transcript?: Transcript;
+  /** Name fixes accepted or rejected on the Transcript card. */
+  nameFixes?: NameFix[];
   ai: AiOutput;
   checklist: ChecklistItem[];
   driveFolderId?: string;

@@ -21,6 +21,26 @@ export default function FilmsTab({ episode, show }: { episode: Episode; show: Sh
   const [error, setError] = useState('');
   const requestId = useRef(0);
   const listId = useId();
+  const refreshed = useRef(false);
+
+  // Films added before v0.5.0 have no writers or character names yet, which
+  // name fixes use. Fill them in once when the tab is opened.
+  useEffect(() => {
+    if (refreshed.current || !tmdbProxyUrl() || roleFor(show.id) === 'guest') return;
+    const missing = episode.films.filter((f) => f.writers === undefined);
+    if (!missing.length) return;
+    refreshed.current = true;
+    Promise.all(missing.map((f) => getFilm(f.tmdbId).catch(() => null))).then((found) => {
+      const extra = new Map(found.filter((f) => f && f.writers).map((f) => [f!.tmdbId, f!]));
+      if (!extra.size) return;
+      updateEpisode(episode.id, (e) => ({
+        films: e.films.map((f) => {
+          const x = extra.get(f.tmdbId);
+          return x ? { ...f, writers: x.writers, characters: x.characters } : f;
+        }),
+      }));
+    });
+  }, [episode.films, episode.id, show.id]);
 
   // Search as you type, a moment after the last keystroke.
   useEffect(() => {
