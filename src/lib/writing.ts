@@ -3,6 +3,7 @@ import type { Chapter, Episode, Show } from './types.ts';
 import { toPromptTranscript } from './captions.ts';
 import { complete, extractJson } from './llm.ts';
 import { formatTimestamp, parseTimestamp } from './util.ts';
+import { contextChapters, contextDescription, contextKeywords, contextSummary, contextTitles } from './contextWriter.ts';
 
 export type Section = 'titles' | 'spotifySummary' | 'youtubeDescription' | 'chapters' | 'keywords';
 
@@ -109,7 +110,25 @@ export type SectionResult =
   | { section: 'chapters'; chapters: Chapter[] }
   | { section: 'keywords'; keywords: string[] };
 
-export async function generateSection(section: Section, show: Show, episode: Episode): Promise<SectionResult> {
+/** Writes one section from the episode's own context, with no AI. */
+export function writeFromContext(section: Section, show: Show, episode: Episode): SectionResult {
+  switch (section) {
+    case 'titles':
+      return { section, titles: contextTitles(show, episode) };
+    case 'spotifySummary':
+      return { section, text: contextSummary(show, episode) };
+    case 'youtubeDescription':
+      return { section, text: contextDescription(show, episode) };
+    case 'chapters':
+      return { section, chapters: contextChapters(episode) };
+    case 'keywords':
+      return { section, keywords: contextKeywords(show, episode) };
+  }
+}
+
+/** Writes one section: from context by default, or with the user's AI provider when useAi is on. */
+export async function generateSection(section: Section, show: Show, episode: Episode, useAi = false): Promise<SectionResult> {
+  if (!useAi) return writeFromContext(section, show, episode);
   const cues = episode.transcript?.cues ?? [];
   const duration = cues.length ? cues[cues.length - 1].end : 0;
   if (section === 'chapters' && !cues.length) throw new Error('Chapters need the transcript first.');

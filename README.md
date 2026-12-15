@@ -12,7 +12,7 @@ See [RELEASE_NOTES.md](RELEASE_NOTES.md) for what's in this version.
 | --- | --- | --- |
 | Studio app (React + Vite) | GitHub Pages, `studio.poditor.app` | No |
 | Google sign-in, YouTube (read only), Drive | Google APIs, called from the browser with the user's own sign-in | No |
-| Digital Producer (AI writing) | The user's own Claude, OpenAI or Gemini key, called from the browser | The user's key stays in their browser |
+| Digital Producer | Works from the episode context with no AI. Optional: the user's own Claude, OpenAI or Gemini key, called from the browser | The user's key stays in their browser |
 | Poditor Worker: data API and film lookup | Cloudflare Worker in [`worker/`](worker/) | Yes, the TMDB token, stored as a Cloudflare secret |
 | Shows and episodes | Cloudflare D1 database `poditor`, reached only through the Worker | No |
 | Exports (transcripts, show notes Docs) | The user's Google Drive | No |
@@ -61,7 +61,7 @@ The records for `poditor.app` itself are in the [poditor-site README](https://gi
 ## Using it
 
 1. Open https://studio.poditor.app and sign in with the Google account whose Drive should hold Poditor's data. The first time you use YouTube (importing titles or finding replays), Google asks which channel to use, which can be a Brand Account. Google requires YouTube access to be granted on its own, separate from Drive.
-2. **Settings**: pick your AI provider, model and paste your key.
+2. Optional: **Settings**, pick an AI provider and model and paste your key, then turn on **Use AI** on the Digital Producer tab. Without it, Digital Producer writes from the episode context.
 3. **Shows > Add a show**: paste the channel link (like `youtube.com/@popcorntribunal`), import the last 20 titles, set the tone and limits, and turn on film lookup if the show reviews films.
 4. **New episode**: fill in the plan, rundown, research and films.
 5. After the stream: **Replay & transcript > Find replays**, pick the replay, then **Request transcript**.

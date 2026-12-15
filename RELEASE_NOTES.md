@@ -1,3 +1,17 @@
+# Poditor Studio v0.4.1 (alpha): Digital Producer works without AI
+
+- **Write everything works with no AI account.** Digital Producer builds each section from what the episode already has: the Plan, Rundown, Films and transcript, shaped by the show's Writing profile. Nothing leaves the browser.
+- **Title options** use the show's Title format (for example "Film Title (Year) | Popcorn Tribunal", or {film}, {year}, {show}, {title}, {guest} and {topic}) with the film title and year, the working title, the topic and guests. Words to avoid are left out.
+- **Chapters** start from the Rundown segments. Each one is matched to the moment in the transcript where that segment's words are said near its planned time, and the segment minutes are used when there's no match or no transcript yet.
+- **Spotify summary and YouTube description** are built from the Topic, Notes, films (director, cast, year), guests and the Rundown, trimmed to the show's character limits.
+- **Keywords** come from film titles, director and cast, guests, the show name and the words said most in the transcript.
+- **AI is optional.** A **Use AI** switch appears on the Digital Producer card only after you connect a provider in Settings. Off means context only, and it starts off. On means your AI writes from the same context. The **Set up Digital Producer** detour to Settings is gone.
+- Without AI, the summary and description are assembled from your notes rather than written fresh, so fuller Plan notes and Rundown points give better results.
+
+## Deploying
+
+- App only. No Worker or database changes, no new secrets.
+
 # Poditor Studio v0.4.0 (alpha): teams
 
 - **Invite your team.** Producers click **Invite team** at the top right of a show's page, enter an email and pick a role, then send the invite from their own mail app (**Email invite**) or **Copy link**. The person signs in with Google using that email and clicks **Accept** on their Dashboard or on the invite link's page. Invites expire after 14 days.
