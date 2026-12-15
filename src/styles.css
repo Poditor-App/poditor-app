@@ -1,3 +1,20 @@
+/* Opus Nexus, Tony's typeface. Only Regular exists so far. To add Bold later,
+   drop opus-nexus-bold.woff2/.otf into public/fonts and uncomment the second rule. */
+@font-face {
+  font-family: 'Opus Nexus';
+  src: url('/fonts/opus-nexus-regular.woff2') format('woff2'), url('/fonts/opus-nexus-regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+/* @font-face {
+  font-family: 'Opus Nexus';
+  src: url('/fonts/opus-nexus-bold.woff2') format('woff2'), url('/fonts/opus-nexus-bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+} */
+
 :root {
   --accent: #d92640;
   --accent-hover: #bf1f37;
@@ -14,6 +31,7 @@
   --success: #16a34a;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --font-display: 'Opus Nexus', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
@@ -50,8 +68,10 @@ body {
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
-h1 { font-size: 22px; font-weight: 650; }
-h2 { font-size: 16px; font-weight: 600; }
+/* Display face for the wordmark and headings. No faked bold: only Regular exists. */
+h1, h2, .brand { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; font-synthesis: none; }
+h1 { font-size: 24px; }
+h2 { font-size: 17px; }
 h3 { font-size: 14px; font-weight: 600; }
 p { margin: 0; }
 .muted { color: var(--muted); }
@@ -71,7 +91,7 @@ p { margin: 0; }
   top: 0;
   height: 100vh;
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-weight: 650; font-size: 15px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; font-size: 17px; }
 .brand img { width: 22px; height: 26px; }
 .nav-section { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 14px 10px 4px; }
 .nav-link {
