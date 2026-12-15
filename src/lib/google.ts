@@ -96,6 +96,11 @@ export function isSignedIn(): boolean {
   return !!auth.token;
 }
 
+/** True once a YouTube channel is connected, so YouTube calls won't open a Google window. */
+export function hasYouTube(): boolean {
+  return !!auth.youtube.token && Date.now() < auth.youtube.expiresAt;
+}
+
 export function getAccountEmail(): string {
   return auth.user?.email ?? '';
 }

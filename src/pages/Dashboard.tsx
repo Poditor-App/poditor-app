@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { createEpisode, createShow, useData } from '../lib/store.ts';
+import { createEpisode, useData } from '../lib/store.ts';
 import { POST_STATUSES, PRE_STATUSES } from '../lib/types.ts';
 import { StatusBadge, formatDate } from '../components/bits.tsx';
 
@@ -21,7 +21,7 @@ export default function Dashboard() {
         <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
           <button
             className="btn primary"
-            onClick={() => navigate(`/shows/${createShow('New show').id}`)}
+            onClick={() => navigate('/shows?new=1')}
           >
             Add a show
           </button>

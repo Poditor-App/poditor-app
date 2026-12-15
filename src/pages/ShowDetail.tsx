@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createEpisode, deleteShow, updateShow, useData, useShow } from '../lib/store.ts';
-import { StatusBadge, formatDate } from '../components/bits.tsx';
+import { getSourceName } from '../lib/youtube.ts';
+import { hasYouTube, isSignedIn } from '../lib/google.ts';
+import { ErrorNote, StatusBadge, formatDate } from '../components/bits.tsx';
 import type { ShowProfile } from '../lib/types.ts';
 
 export default function ShowDetail() {
@@ -8,6 +11,8 @@ export default function ShowDetail() {
   const show = useShow(showId);
   const data = useData();
   const navigate = useNavigate();
+  const [lookingUp, setLookingUp] = useState(false);
+  const [error, setError] = useState('');
 
   if (!show) return <div className="card empty"><h3>Show not found</h3><Link to="/shows">Back to shows</Link></div>;
   const episodes = data.episodes
@@ -15,17 +20,35 @@ export default function ShowDetail() {
     .sort((a, b) => (b.airDate || b.createdAt).localeCompare(a.airDate || a.createdAt));
   const setProfile = (patch: Partial<ShowProfile>) => updateShow(show.id, { profile: { ...show.profile, ...patch } });
 
+  const id = show.id;
+  async function fillChannelName() {
+    setError('');
+    setLookingUp(true);
+    try {
+      updateShow(id, { name: await getSourceName(show!.youtubeSource) });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  // Fill in a blank or placeholder name from the channel, but only when that
+  // won't open a Google window the user didn't ask for.
+  function autoName() {
+    const unnamed = !show!.name.trim() || show!.name.trim() === 'New show';
+    if (unnamed && show!.youtubeSource.trim() && hasYouTube()) {
+      getSourceName(show!.youtubeSource)
+        .then((name) => updateShow(id, { name }))
+        .catch(() => undefined);
+    }
+  }
+
   return (
     <>
       <div className="page-header">
         <div style={{ flex: 1 }}>
-          <input
-            type="text"
-            value={show.name}
-            onChange={(e) => updateShow(show.id, { name: e.target.value })}
-            style={{ fontSize: 22, fontWeight: 650, border: 'none', padding: 0, background: 'transparent' }}
-            aria-label="Show name"
-          />
+          <h1>{show.name.trim() || 'Untitled show'}</h1>
           <p className="sub muted">{episodes.length} episodes</p>
         </div>
         <button className="btn primary" onClick={() => navigate(`/episodes/${createEpisode(show.id).id}`)}>
@@ -35,17 +58,34 @@ export default function ShowDetail() {
 
       <div className="grid grid-2">
         <div className="card stack">
-          <h2>YouTube</h2>
+          <h2>Show</h2>
           <label className="field">
-            Channel or playlist
+            Show name
+            <input
+              type="text"
+              placeholder="e.g. Popcorn Tribunal"
+              value={show.name}
+              onChange={(e) => updateShow(show.id, { name: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            YouTube channel or playlist
             <input
               type="text"
               placeholder="youtube.com/@yourshow or a playlist link"
               value={show.youtubeSource}
               onChange={(e) => updateShow(show.id, { youtubeSource: e.target.value, youtubePlaylistId: undefined })}
+              onBlur={autoName}
             />
             <span className="hint">Used to list the show's stream replays when you request a transcript. Read only.</span>
           </label>
+          <div className="row">
+            <button className="btn" disabled={!show.youtubeSource.trim() || lookingUp || !isSignedIn()} onClick={fillChannelName}>
+              {lookingUp ? 'Looking up…' : 'Use channel name'}
+            </button>
+            {!isSignedIn() && <span className="small muted">Sign in with Google to look up the channel.</span>}
+          </div>
+          <ErrorNote error={error} />
         </div>
 
         <div className="card stack">

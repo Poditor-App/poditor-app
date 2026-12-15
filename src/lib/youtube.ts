@@ -20,11 +20,13 @@ async function get<T>(path: string, params: Record<string, string>, scope: strin
   return res.json() as Promise<T>;
 }
 
-/**
- * Accepts a channel URL, @handle, channel ID (UC...), playlist URL or playlist ID,
- * and returns the playlist to list videos from.
- */
-export async function resolvePlaylistId(source: string): Promise<string> {
+interface SourceRef {
+  playlistId?: string;
+  channelParams?: Record<string, string>;
+}
+
+/** Works out what a channel or playlist link points at, without calling YouTube. */
+function parseSource(source: string): SourceRef {
   const value = source.trim();
   if (!value) throw new Error('Add a YouTube channel or playlist link first.');
   let url: URL | null = null;
@@ -34,27 +36,51 @@ export async function resolvePlaylistId(source: string): Promise<string> {
     url = null;
   }
   const list = url?.searchParams.get('list');
-  if (list) return list;
-  if (/^(PL|UU|OL|FL)[\w-]{10,}$/.test(value)) return value;
+  if (list) return { playlistId: list };
+  if (/^(PL|UU|OL|FL)[\w-]{10,}$/.test(value)) return { playlistId: value };
 
-  let channelParams: Record<string, string> | null = null;
   const path = url?.hostname.includes('youtube.com') ? url.pathname : '';
   const handle = value.startsWith('@') ? value.split(/[/?#]/)[0] : path.match(/^\/(@[^/?#]+)/)?.[1];
   const channelId = /^UC[\w-]{22}$/.test(value) ? value : path.match(/^\/channel\/(UC[\w-]{22})/)?.[1];
   const username = path.match(/^\/user\/([^/?#]+)/)?.[1];
-  if (handle) channelParams = { forHandle: decodeURIComponent(handle) };
-  else if (channelId) channelParams = { id: channelId };
-  else if (username) channelParams = { forUsername: decodeURIComponent(username) };
-  if (!channelParams) {
-    throw new Error('Use a channel link like youtube.com/@yourshow, a channel ID, or a playlist link.');
+  if (handle) return { channelParams: { forHandle: decodeURIComponent(handle) } };
+  if (channelId) return { channelParams: { id: channelId } };
+  if (username) return { channelParams: { forUsername: decodeURIComponent(username) } };
+  throw new Error('Use a channel link like youtube.com/@yourshow, a channel ID, or a playlist link.');
+}
+
+interface ChannelItem {
+  snippet: { title: string };
+  contentDetails: { relatedPlaylists: { uploads: string } };
+}
+
+async function lookupChannel(source: string, params: Record<string, string>): Promise<ChannelItem> {
+  const data = await get<{ items?: ChannelItem[] }>('channels', { part: 'snippet,contentDetails', ...params });
+  const item = data.items?.[0];
+  if (!item) throw new Error(`YouTube couldn't find a channel for "${source.trim()}". Check the link, or copy it from the channel page.`);
+  return item;
+}
+
+/**
+ * Accepts a channel URL, @handle, channel ID (UC...), playlist URL or playlist ID,
+ * and returns the playlist to list videos from.
+ */
+export async function resolvePlaylistId(source: string): Promise<string> {
+  const ref = parseSource(source);
+  if (ref.playlistId) return ref.playlistId;
+  return (await lookupChannel(source, ref.channelParams!)).contentDetails.relatedPlaylists.uploads;
+}
+
+/** The channel's name (or the playlist's name for a playlist link), for naming a show. */
+export async function getSourceName(source: string): Promise<string> {
+  const ref = parseSource(source);
+  if (ref.playlistId) {
+    const data = await get<{ items?: { snippet: { title: string } }[] }>('playlists', { part: 'snippet', id: ref.playlistId });
+    const title = data.items?.[0]?.snippet.title;
+    if (!title) throw new Error("YouTube couldn't find that playlist.");
+    return title;
   }
-  const data = await get<{ items?: { contentDetails: { relatedPlaylists: { uploads: string } } }[] }>('channels', {
-    part: 'contentDetails',
-    ...channelParams,
-  });
-  const uploads = data.items?.[0]?.contentDetails.relatedPlaylists.uploads;
-  if (!uploads) throw new Error(`YouTube couldn't find a channel for "${value}". Check the link, or copy it from the channel page.`);
-  return uploads;
+  return (await lookupChannel(source, ref.channelParams!)).snippet.title;
 }
 
 export async function listRecentVideos(playlistId: string, max = 25): Promise<VideoSummary[]> {
