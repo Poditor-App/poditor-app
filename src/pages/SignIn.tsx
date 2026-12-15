@@ -35,8 +35,8 @@ export default function SignIn({ onLocal }: { onLocal: () => void }) {
           Try it without signing in
         </button>
         <p className="small muted">
-          Poditor saves to a Poditor Studio folder in your Google Drive. You'll pick your YouTube channel separately the first time you use YouTube. It never
-          posts or changes anything on YouTube.
+          Your shows and episodes are saved to your Poditor account. Transcripts and show notes go to a Poditor Studio folder in your Google Drive.
+          You'll pick your YouTube channel the first time you use YouTube.
         </p>
       </div>
     </div>
