@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { AiOutput, Episode, Show } from '../../lib/types.ts';
 import { getEpisodeById, updateEpisode } from '../../lib/store.ts';
 import { generateSection, chaptersToText, textToChapters, SECTION_LABELS, type Section } from '../../lib/writing.ts';
-import { getLlmKey, getLlmSettings, PROVIDERS } from '../../lib/llm.ts';
+import { getLlmKey, getLlmSettings, getUseAi, setUseAi, PROVIDERS } from '../../lib/llm.ts';
 import { CharCounter, ErrorNote } from '../../components/bits.tsx';
 
 const ORDER: Section[] = ['titles', 'spotifySummary', 'youtubeDescription', 'chapters', 'keywords'];
@@ -13,6 +13,8 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
   const [errors, setErrors] = useState<Partial<Record<Section, string>>>({});
   const [chapterDraft, setChapterDraft] = useState<string | null>(null);
   const hasKey = !!getLlmKey();
+  const [useAiChoice, setUseAiChoice] = useState(getUseAi());
+  const useAi = hasKey && useAiChoice;
   const llm = getLlmSettings();
   const ai = episode.ai;
   const setAi = (patch: Partial<AiOutput>) => updateEpisode(episode.id, (e) => ({ ai: { ...e.ai, ...patch } }));
@@ -23,7 +25,7 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
     try {
       // Read the latest copy so parallel runs and edits are not lost.
       const fresh = getEpisodeById(episode.id) ?? episode;
-      const r = await generateSection(section, show, fresh);
+      const r = await generateSection(section, show, fresh, useAi);
       if (r.section === 'titles') setAi({ titles: r.titles, chosenTitle: ai.chosenTitle || r.titles[0] || '' });
       else if (r.section === 'chapters') {
         setAi({ chapters: r.chapters });
@@ -51,7 +53,7 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
       <h2>{SECTION_LABELS[section]}</h2>
       <div className="row">
         {extra}
-        <button className="btn sm" disabled={!hasKey || busy.has(section)} onClick={() => run(section)}>
+        <button className="btn sm" disabled={busy.has(section)} onClick={() => run(section)}>
           {busy.has(section) ? 'Writing…' : 'Regenerate'}
         </button>
       </div>
@@ -64,20 +66,36 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
         <div style={{ flex: 1, minWidth: 240 }}>
           <h2>Digital Producer</h2>
           <p className="small muted">
-            Writes from the transcript, your plan, film details and {show.name}'s writing profile.{' '}
-            {hasKey ? `Model: ${PROVIDERS[llm.provider].label}, ${llm.model}.` : ''}
+            {useAi
+              ? `Writes with AI (${PROVIDERS[llm.provider].label}, ${llm.model}) from the transcript, your plan, rundown, film details and ${show.name}'s writing profile.`
+              : `Writes from this episode's context: the plan, rundown, film details and transcript, shaped by ${show.name}'s writing profile. No AI needed.`}
           </p>
+          {hasKey ? (
+            <label className="checkbox small">
+              <input
+                type="checkbox"
+                checked={useAiChoice}
+                onChange={(e) => {
+                  setUseAi(e.target.checked);
+                  setUseAiChoice(e.target.checked);
+                }}
+              />
+              Use AI
+            </label>
+          ) : (
+            <p className="small muted">
+              Optional: <Link to="/settings">connect an AI provider in Settings</Link> to have AI write it instead.
+            </p>
+          )}
         </div>
-        {!hasKey ? (
-          <Link className="btn primary" to="/settings">Set up Digital Producer</Link>
-        ) : (
-          <button className="btn primary" onClick={runAll} disabled={busy.size > 0}>
-            {busy.size > 0 ? 'Writing…' : 'Write everything'}
-          </button>
-        )}
+        <button className="btn primary" onClick={runAll} disabled={busy.size > 0}>
+          {busy.size > 0 ? 'Writing…' : 'Write everything'}
+        </button>
       </div>
       {!episode.transcript && (
-        <p className="notice">No transcript yet. You can still write from the plan alone, but chapters need the transcript.</p>
+        <p className="notice">
+          No transcript yet. Digital Producer can still write from the plan and rundown, and chapter times come from the rundown minutes until the transcript is in.
+        </p>
       )}
 
       <div className="card">

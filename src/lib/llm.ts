@@ -28,6 +28,15 @@ export const PROVIDERS: Record<LlmProvider, { label: string; models: string[]; k
 
 const KEY_STORAGE = 'poditor.llmKey';
 
+/** Whether Digital Producer writes with the user's AI provider. Off by default: it writes from context. */
+export function getUseAi(): boolean {
+  return getSetting<boolean>('producerUseAi', false);
+}
+
+export function setUseAi(on: boolean) {
+  setSetting('producerUseAi', on);
+}
+
 export function getLlmSettings(): LlmSettings {
   return getSetting<LlmSettings>('llm', { provider: 'anthropic', model: PROVIDERS.anthropic.models[0] });
 }
@@ -70,7 +79,7 @@ async function readError(res: Response): Promise<string> {
 export async function complete(system: string, user: string, maxTokens = 4000): Promise<string> {
   const { provider, model } = getLlmSettings();
   const key = getLlmKey();
-  if (!key) throw new LlmError('Set up Digital Producer in Settings first.');
+  if (!key) throw new LlmError('Connect an AI provider in Settings to write with AI, or turn off Use AI.');
 
   if (provider === 'anthropic') {
     const res = await fetch('https://api.anthropic.com/v1/messages', {

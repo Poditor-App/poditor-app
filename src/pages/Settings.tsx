@@ -49,7 +49,7 @@ export default function Settings() {
         <div className="card stack">
           <h2>AI provider</h2>
           <p className="small muted">
-            Digital Producer runs on your own AI account. Requests go straight from this browser to the provider; Poditor never sees your key.
+            Optional. Digital Producer works without AI. Connect your own AI account here, then turn on Use AI on an episode's Digital Producer tab to have AI write instead. Requests go straight from this browser to the provider; Poditor never sees your key.
           </p>
           <div className="grid grid-2">
             <label className="field">
