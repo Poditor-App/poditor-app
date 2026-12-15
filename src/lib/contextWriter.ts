@@ -120,7 +120,7 @@ function transcriptTopics(episode: Episode, limit = 8): string[] {
   const out: string[] = [];
   const used = new Set<string>();
   [...pairs]
-    .filter(([, n]) => n >= 3)
+    .filter(([, n]) => n >= 2)
     .sort((a, b) => b[1] - a[1])
     .forEach(([p]) => {
       const [a, b] = p.split(' ');
@@ -129,7 +129,7 @@ function transcriptTopics(episode: Episode, limit = 8): string[] {
       used.add(a).add(b);
     });
   [...counts]
-    .filter(([w, n]) => n >= 3 && !used.has(w))
+    .filter(([w, n]) => n >= 2 && !used.has(w))
     .sort((a, b) => b[1] - a[1])
     .forEach(([w]) => out.push(w));
   return out.slice(0, limit);
@@ -417,26 +417,7 @@ export function contextKeywords(show: Show, episode: Episode): string[] {
   add(show.name);
   if (clean(episode.topic) && clean(episode.topic).length <= 40) add(episode.topic);
 
-  const cues = episode.transcript?.cues ?? [];
-  if (cues.length) {
-    const counts = new Map<string, number>();
-    const pairs = new Map<string, number>();
-    const all = cueWords(cues).flat();
-    all.forEach((w, i) => {
-      if (w.length < 4 || STOP.has(w) || /^\d+$/.test(w)) return;
-      counts.set(w, (counts.get(w) ?? 0) + 1);
-      const n = all[i + 1];
-      if (n && n.length >= 4 && !STOP.has(n) && !/^\d+$/.test(n)) pairs.set(`${w} ${n}`, (pairs.get(`${w} ${n}`) ?? 0) + 1);
-    });
-    const topPairs = [...pairs].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    topPairs.forEach(([p]) => add(p));
-    const already = out.join(' ');
-    [...counts]
-      .filter(([w, n]) => n >= 3 && !already.includes(w))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 15)
-      .forEach(([w]) => add(w));
-  }
+  transcriptTopics(episode, 15).forEach(add);
   const keywords = out.slice(0, 15);
   if (!keywords.length) throw new Error(NOTHING);
   return keywords;
