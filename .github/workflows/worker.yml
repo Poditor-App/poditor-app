@@ -1,0 +1,73 @@
+name: Deploy Worker and database
+
+# Deploys the Poditor Worker (film lookup + data API) to Cloudflare and applies
+# any new database migrations. Runs when worker/ changes on main, or by hand
+# from the Actions tab.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit" and "D1: Edit"
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID
+# and the existing VITE_GOOGLE_CLIENT_ID variable.
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/worker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set yet, so the Worker was not deployed. See worker/README.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$GOOGLE_CLIENT_ID" ]; then
+            echo "::error::The VITE_GOOGLE_CLIENT_ID repository variable is empty. The Worker needs it to check sign-ins."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Find or create the database
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          find_id() { npx --yes wrangler@4 d1 list --json | jq -r '.[] | select(.name == "poditor") | .uuid' | head -n1; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then
+            npx --yes wrangler@4 d1 create poditor
+            ID=$(find_id)
+          fi
+          if [ -z "$ID" ]; then echo "::error::Could not find or create the poditor database."; exit 1; fi
+          sed -i "s/DATABASE_ID/$ID/" wrangler.toml
+          echo "Database: $ID"
+
+      - name: Apply database migrations
+        if: steps.setup.outputs.ready == 'true'
+        run: npx --yes wrangler@4 d1 migrations apply poditor --remote
+
+      - name: Deploy Worker
+        if: steps.setup.outputs.ready == 'true'
+        run: npx --yes wrangler@4 deploy --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"

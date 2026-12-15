@@ -1,20 +1,26 @@
 /**
- * Poditor TMDB proxy.
- * Keeps the TMDB key on Cloudflare so it never reaches the browser or the repo.
+ * Poditor Worker.
+ * - TMDB proxy: keeps the TMDB key on Cloudflare so it never reaches the browser or the repo.
+ * - Data API under /api (see api.js): shows and episodes in Cloudflare D1.
  *
- * Secrets: TMDB_TOKEN (TMDB "API Read Access Token")
- * Vars:    ALLOWED_ORIGINS (comma separated)
+ * Secrets:  TMDB_TOKEN (TMDB "API Read Access Token")
+ * Vars:     ALLOWED_ORIGINS (comma separated), GOOGLE_CLIENT_ID
+ * Bindings: DB (D1 database)
  *
+ * GET /health                         -> { ok, db }
  * GET /search?query=Heat&year=1995  -> { results: [{ id, title, year, posterPath, overview }] }
  * GET /movie/949                     -> { tmdbId, title, year, posterPath, director, cast, runtime, overview }
  */
+import { handleApi, HttpError } from './api.js';
+
 const TMDB = 'https://api.themoviedb.org/3';
 
 function cors(origin, allowed) {
   const ok = allowed.includes(origin);
   return {
     'Access-Control-Allow-Origin': ok ? origin : allowed[0] || '',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -43,11 +49,25 @@ export default {
     const headers = cors(origin, allowed);
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405, headers);
     if (origin && !allowed.includes(origin)) return json({ error: 'Origin not allowed' }, 403, headers);
-    if (!env.TMDB_TOKEN) return json({ error: 'TMDB_TOKEN is not set' }, 500, headers);
 
     const url = new URL(request.url);
+    const noStore = { ...headers, 'Cache-Control': 'no-store' };
+
+    if (url.pathname === '/health') return json({ ok: true, db: !!env.DB }, 200, noStore);
+
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return json(await handleApi(request, env, url), 200, noStore);
+      } catch (err) {
+        if (err instanceof HttpError) return json({ error: err.message, ...(err.extra || {}) }, err.status, noStore);
+        console.error(err);
+        return json({ error: 'Something went wrong on the server.' }, 500, noStore);
+      }
+    }
+
+    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405, headers);
+    if (!env.TMDB_TOKEN) return json({ error: 'TMDB_TOKEN is not set' }, 500, headers);
     try {
       if (url.pathname === '/search') {
         const query = (url.searchParams.get('query') || '').slice(0, 200);

@@ -10,15 +10,15 @@ import EpisodeDetail from './pages/EpisodeDetail.tsx';
 import Settings from './pages/Settings.tsx';
 import { useAuth } from './lib/google.ts';
 import { getSetting, setSetting } from './lib/store.ts';
-import { startDriveSync, stopDriveSync } from './lib/sync.ts';
+import { startSync, stopSync } from './lib/sync.ts';
 
 export default function App() {
   const auth = useAuth();
   const [localMode, setLocalMode] = useState(() => getSetting('localMode', false));
 
   useEffect(() => {
-    if (auth.token) void startDriveSync();
-    else stopDriveSync();
+    if (auth.token) void startSync();
+    else stopSync();
     // Only when the signed-in account changes, not on every token refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.user?.email, !!auth.token]);

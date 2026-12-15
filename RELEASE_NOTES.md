@@ -1,3 +1,19 @@
+# Poditor Studio v0.2.0, part 1: backend
+
+## Data moves to Poditor's database
+- Shows and episodes are now saved in Poditor's own database on Cloudflare, one item at a time, instead of one big file in Drive. This is the base for team features in the next part.
+- Every request is checked against your Google sign-in, so people only see shows they are a member of. For now, whoever creates a show is its owner. Roles for Producer, Host, Editor and Viewer are already in the database for the team features.
+- If the same show or episode was changed on another device, Poditor loads the newer copy instead of overwriting it. Coming back to the tab pulls in changes made elsewhere.
+- The sidebar shows "Saved to Poditor" while this is working.
+
+## One-time move from Drive
+- The first time you sign in after the database is set up, Poditor copies the shows and episodes from your old Drive data file (and this browser) into the database. It runs once per person and never overwrites anything already there.
+- Drive is still where transcripts and show notes Docs are exported.
+
+## Unchanged
+- AI keys stay in your browser and are never sent to the database.
+- Until the database is set up, Poditor keeps saving to Drive exactly as before.
+
 # Poditor Studio v0.1.0 (beta)
 
 First beta of the studio app at studio.poditor.app.
@@ -5,7 +21,6 @@ First beta of the studio app at studio.poditor.app.
 ## Shows
 - Add any number of shows. Each one links to a YouTube channel or playlist.
 - Each show has a writing profile: tone, title format, words to avoid, and length limits for titles, the Spotify summary and the YouTube description.
-- Import the show's last 20 YouTube titles as style examples, or edit the list by hand.
 - Film lookup can be turned on per show (for example, on for Popcorn Tribunal).
 - Each show has its own publish checklist template.
 

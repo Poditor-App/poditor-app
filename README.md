@@ -13,7 +13,11 @@ See [RELEASE_NOTES.md](RELEASE_NOTES.md) for what's in this version.
 | Studio app (React + Vite) | GitHub Pages, `studio.poditor.app` | No |
 | Google sign-in, YouTube (read only), Drive | Google APIs, called from the browser with the user's own sign-in | No |
 | Digital Producer (AI writing) | The user's own Claude, OpenAI or Gemini key, called from the browser | The user's key stays in their browser |
-| Film lookup | Cloudflare Worker in [`worker/`](worker/) | Yes, the TMDB token, stored as a Cloudflare secret |
+| Poditor Worker: data API and film lookup | Cloudflare Worker in [`worker/`](worker/) | Yes, the TMDB token, stored as a Cloudflare secret |
+| Shows and episodes | Cloudflare D1 database `poditor`, reached only through the Worker | No |
+| Exports (transcripts, show notes Docs) | The user's Google Drive | No |
+
+The Worker checks every data request's Google sign-in with Google and only returns shows the signed-in person is a member of. Until the database is set up, the app falls back to saving its data file in Drive, as in v0.1.
 
 ## Setup
 
@@ -36,13 +40,13 @@ See [RELEASE_NOTES.md](RELEASE_NOTES.md) for what's in this version.
 
 1. **Settings > Secrets and variables > Actions > Variables**: add
    - `VITE_GOOGLE_CLIENT_ID` = the client ID from step 1
-   - `VITE_TMDB_PROXY_URL` = the Worker URL from step 3 (add it later if you deploy the Worker later)
+   - `VITE_TMDB_PROXY_URL` = the Worker URL from step 3. The app uses this one Worker for both film lookup and the database.
 2. **Settings > Pages**: set **Source** to **GitHub Actions**.
 3. After the first deploy, under **Settings > Pages > Custom domain**, enter `studio.poditor.app`, save, and tick **Enforce HTTPS** once it's available. The `public/CNAME` file keeps this setting on every deploy.
 
-### 3. Film lookup Worker (optional)
+### 3. Poditor Worker and database
 
-See [worker/README.md](worker/README.md). Without it, everything except film lookup works.
+See [worker/README.md](worker/README.md). The **Deploy Worker and database** workflow deploys it from GitHub once two Cloudflare secrets are set. Without it, data is saved to Drive and film lookup is off.
 
 ### 4. DNS at GoDaddy
 
@@ -79,4 +83,5 @@ npm run build
 - No API keys or cookies are stored in the repo or the bundle.
 - The Google access token is kept in memory only and is gone when the tab closes.
 - The AI key is kept in the tab's session storage, or in local storage only if the user ticks "Remember on this device".
-- App data is stored in the browser and in the user's own Google Drive.
+- Shows and episodes are stored in Poditor's Cloudflare D1 database and cached in the browser. Transcript and show notes exports go to the user's own Google Drive.
+- AI keys are never sent to the Worker or the database.
