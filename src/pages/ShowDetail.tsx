@@ -223,7 +223,7 @@ export default function ShowDetail() {
         <button
           className="btn danger"
           onClick={() => {
-            if (confirm(`Delete ${show.name} and its ${episodes.length} episodes from Poditor? Files already in Drive stay there.`)) {
+            if (confirm(`Delete ${show.name} and its ${episodes.length} episodes from Poditor? They are removed now and erased for good after 7 days. Files already in Drive stay there.`)) {
               deleteShow(show.id);
               navigate('/shows');
             }

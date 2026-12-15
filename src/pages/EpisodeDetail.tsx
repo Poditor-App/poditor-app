@@ -97,7 +97,7 @@ export default function EpisodeDetail() {
         <button
           className="btn danger"
           onClick={() => {
-            if (confirm('Delete this episode from Poditor? Files already in Drive stay there.')) {
+            if (confirm('Delete this episode from Poditor? It is removed now and erased for good after 7 days. Files already in Drive stay there.')) {
               deleteEpisode(episode.id);
               navigate('/episodes');
             }

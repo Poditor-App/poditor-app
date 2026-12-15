@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { Show } from '../lib/types.ts';
 import { connectYouTube, signIn, signOut, useAuth } from '../lib/google.ts';
+import LegalLinks from './LegalLinks.tsx';
 import { useData } from '../lib/store.ts';
 import { useSyncStatus } from '../lib/sync.ts';
 
@@ -60,17 +61,21 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
               )}
               <SyncLabel />
               <div className="row small" style={{ gap: 6, justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                <span className="truncate muted" title="YouTube channel Poditor reads from">
-                  {auth.youtube.token ? `YouTube: ${auth.youtube.channel ?? 'connected'}` : 'YouTube not connected'}
+                <span
+                  className="truncate muted"
+                  title={auth.youtube.token ? 'Connected YouTube channel' : auth.youtube.channel ? 'Reconnects on your next YouTube action' : undefined}
+                >
+                  {auth.youtube.channel || auth.youtube.token ? `YouTube: ${auth.youtube.channel ?? 'connected'}` : 'YouTube not connected'}
                 </span>
                 <button className="btn sm ghost" style={{ padding: '2px 6px' }} onClick={() => connectYouTube().catch(() => undefined)}>
-                  {auth.youtube.token ? 'Change' : 'Connect'}
+                  {auth.youtube.token || auth.youtube.channel ? 'Change' : 'Connect'}
                 </button>
               </div>
               <div className="row" style={{ gap: 6 }}>
                 <button className="btn sm" style={{ flex: 1 }} onClick={() => signIn().catch(() => undefined)}>Switch account</button>
                 <button className="btn sm" style={{ flex: 1 }} onClick={signOut}>Sign out</button>
               </div>
+              <LegalLinks />
             </>
           ) : (
             <>
@@ -79,6 +84,7 @@ export default function Layout({ children, onExitLocal }: { children: ReactNode;
                 Sign in with Google
               </button>
               <button className="btn sm ghost" onClick={onExitLocal}>Back to sign-in page</button>
+              <LegalLinks />
             </>
           )}
         </div>

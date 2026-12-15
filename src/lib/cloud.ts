@@ -88,3 +88,6 @@ export const importData = (data: Pick<AppData, 'shows' | 'episodes'>) =>
 
 export const getRss = (feedUrl: string) =>
   api<{ xml: string; fetchedAt: string }>('GET', `/api/rss?url=${encodeURIComponent(feedUrl)}`);
+
+/** Erases the signed-in user's shows, episodes, memberships and account record from the database. */
+export const deleteMyData = () => api<{ shows: number; episodes: number }>('DELETE', '/api/me');

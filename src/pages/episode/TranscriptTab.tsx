@@ -6,6 +6,7 @@ import { cleanCues, toParagraphs, toSrt, toTxt, wordCount } from '../../lib/capt
 import { isSignedIn } from '../../lib/google.ts';
 import { downloadText, formatTimestamp, nowIso, slugify } from '../../lib/util.ts';
 import { ErrorNote, formatDate } from '../../components/bits.tsx';
+import { TRANSCRIPT_DAYS, transcriptExpiresAt } from '../../lib/retention.ts';
 
 export default function TranscriptTab({ episode, show }: { episode: Episode; show: Show }) {
   const [videos, setVideos] = useState<VideoSummary[] | null>(null);
@@ -127,6 +128,12 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
               <p className="small muted">
                 {wordCount(t.cues).toLocaleString()} words · {formatTimestamp(t.cues[t.cues.length - 1]?.end ?? 0, true)} ·{' '}
                 {t.trackKind.toLowerCase() === 'asr' ? 'auto captions' : 'uploaded captions'} · fetched {formatDate(t.fetchedAt)}
+              </p>
+            )}
+            {t && (
+              <p className="small muted">
+                Kept until {formatDate(transcriptExpiresAt(t.fetchedAt).toISOString())}. YouTube's rules let Poditor keep caption text for{' '}
+                {TRANSCRIPT_DAYS} days; request it again to keep it longer. Your titles, descriptions and chapters stay.
               </p>
             )}
           </div>

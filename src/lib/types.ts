@@ -138,6 +138,8 @@ export interface Episode {
   driveDocId?: string;
   /** Set when the episode was found in the show's RSS feed. */
   published?: { title: string; date: string; guid: string; link?: string };
+  /** Where this episode is published, one record per provider (see providers/types.ts). */
+  destinations?: Destinations;
   createdAt: string;
   updatedAt: string;
 }
@@ -154,4 +156,43 @@ export type LlmProvider = 'anthropic' | 'openai' | 'gemini';
 export interface LlmSettings {
   provider: LlmProvider;
   model: string;
+}
+
+// ---- Publishing destinations ----
+
+/** The YouTube fields Poditor can update. Chapters live inside the description. */
+export type YouTubeField = 'title' | 'description' | 'tags';
+
+export interface YouTubeMetadata {
+  title: string;
+  description: string;
+  tags: string[];
+  categoryId: string;
+}
+
+export interface YouTubeSnapshot {
+  id: string;
+  /** When the update was approved (ISO). Snapshots are deleted 30 days after this. */
+  at: string;
+  by: string;
+  videoId: string;
+  channel: string;
+  fields: YouTubeField[];
+  /** Values on YouTube right before the update. */
+  before: Pick<YouTubeMetadata, YouTubeField>;
+  /** Per field: updated, or the reason it did not stick. */
+  result: Partial<Record<YouTubeField, 'updated' | 'not updated'>>;
+  error?: string;
+}
+
+export interface YouTubeDestination {
+  videoId: string;
+  /** Text the user changed for YouTube only. Empty means "use the episode's Digital Producer text". */
+  overrides: Partial<Record<YouTubeField, string>>;
+  snapshots: YouTubeSnapshot[];
+  lastPushAt?: string;
+}
+
+export interface Destinations {
+  youtube?: YouTubeDestination;
 }

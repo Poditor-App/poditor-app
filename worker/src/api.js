@@ -6,6 +6,7 @@
  * (var: GOOGLE_CLIENT_ID), so only signed-in Poditor users get through.
  *
  * GET    /api/me                 -> { email, importedAt }
+ * DELETE /api/me                 -> { shows, episodes }  (erases the user's data right away)
  * GET    /api/data               -> { shows: [{ id, version, role, data }], episodes: [{ id, showId, version, data }] }
  * PUT    /api/shows/:id          { data, baseVersion }          -> { version }
  * DELETE /api/shows/:id                                         -> { ok }
@@ -205,6 +206,27 @@ async function deleteEpisode(env, email, id) {
   return { ok: true };
 }
 
+/**
+ * "Delete my data": erases, right away, every show the user owns with its
+ * episodes and members, the user's memberships in other shows, and the user's
+ * account record. Shows owned by someone else stay with their owner.
+ */
+async function deleteMe(env, email) {
+  const owned = await env.DB.prepare("SELECT show_id FROM show_members WHERE email = ? AND role = 'owner'").bind(email).all();
+  const ids = JSON.stringify(owned.results.map((r) => r.show_id));
+  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM episodes WHERE show_id IN (SELECT value FROM json_each(?))')
+    .bind(ids)
+    .first();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM episodes WHERE show_id IN (SELECT value FROM json_each(?))').bind(ids),
+    env.DB.prepare('DELETE FROM show_members WHERE show_id IN (SELECT value FROM json_each(?))').bind(ids),
+    env.DB.prepare('DELETE FROM shows WHERE id IN (SELECT value FROM json_each(?))').bind(ids),
+    env.DB.prepare('DELETE FROM show_members WHERE email = ?').bind(email),
+    env.DB.prepare('DELETE FROM users WHERE email = ?').bind(email),
+  ]);
+  return { shows: owned.results.length, episodes: Number(count?.n ?? 0) };
+}
+
 /** One-time copy of the old Drive data file into the database. Never overwrites existing rows. */
 async function importData(env, email, body) {
   const user = await ensureUser(env, email);
@@ -296,6 +318,7 @@ export async function handleApi(request, env, url) {
     const user = await ensureUser(env, email);
     return { email, importedAt: user.imported_at };
   }
+  if (path === '/api/me' && method === 'DELETE') return deleteMe(env, email);
   if (path === '/api/data' && method === 'GET') return getData(env, email);
   if (path === '/api/import' && method === 'POST') return importData(env, email, await readBody(request));
   if (path === '/api/rss' && method === 'GET') return fetchFeed(url.searchParams.get('url') || '');

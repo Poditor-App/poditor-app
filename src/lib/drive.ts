@@ -121,3 +121,23 @@ export function folderUrl(id: string) {
 export function docUrl(id: string) {
   return `https://docs.google.com/document/d/${id}/edit`;
 }
+
+/**
+ * Moves Poditor's own data file (poditor-data.json, used before the database)
+ * to the Drive trash, for "Delete my data". Exports stay. Returns true if a
+ * file was found.
+ */
+export async function trashAppDataFile(): Promise<boolean> {
+  const inRoot = ` and mimeType = '${FOLDER}' and 'root' in parents`;
+  const root =
+    (await findOne(`name = '${q(ROOT_FOLDER_NAME)}'${inRoot}`)) ?? (await findOne(`name = '${q(OLD_ROOT_FOLDER_NAME)}'${inRoot}`));
+  if (!root) return false;
+  const file = await findOne(`name = '${DATA_FILE}' and '${q(root.id)}' in parents`);
+  if (!file) return false;
+  await gfetch(`${API}/files/${encodeURIComponent(file.id)}?fields=id`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trashed: true }),
+  });
+  return true;
+}

@@ -1,9 +1,52 @@
 /**
  * Google sign-in with Google Identity Services (token model).
- * The access token lives in memory only. Nothing is written to cookies or storage.
+ * Access tokens live in memory only and are never written to cookies or storage.
+ * To reconnect after a reload, Poditor remembers on this device only the last
+ * account's email, name and picture and the chosen YouTube channel's name, ID
+ * and granted scope names. None of these are credentials.
  */
 import { useSyncExternalStore } from 'react';
 import { cleanClientId, isValidClientId } from './util.ts';
+
+const ACCOUNT_KEY = 'poditor.setting.lastAccount';
+const CHANNEL_KEY = 'poditor.setting.youtubeChannel';
+
+interface RememberedChannel {
+  id: string | null;
+  title: string | null;
+  scopes: string[];
+  /** The Google account email the channel was picked under. */
+  hint: string;
+}
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: reconnect just asks again */
+  }
+}
+
+/** The account that last signed in on this device, for "Continue as". */
+export function getLastAccount(): GoogleUser | null {
+  return readJson<GoogleUser>(ACCOUNT_KEY);
+}
+
+export function forgetLastAccount() {
+  writeJson(ACCOUNT_KEY, null);
+  writeJson(CHANNEL_KEY, null);
+  notify();
+}
 
 export const SCOPES = {
   profile: 'openid email profile',
@@ -73,12 +116,20 @@ interface Grant {
 
 export interface AuthState extends Grant {
   user: GoogleUser | null;
-  /** Separate grant for the chosen YouTube channel. */
-  youtube: Grant & { channel: string | null };
+  /**
+   * Separate grant for the chosen YouTube channel. `channel` and `channelId`
+   * can be set without a token: the channel is remembered and reconnects on
+   * the next YouTube action.
+   */
+  youtube: Grant & { channel: string | null; channelId: string | null };
 }
 
 const emptyGrant = (): Grant => ({ token: null, expiresAt: 0, scopes: new Set() });
-let auth: AuthState = { ...emptyGrant(), user: null, youtube: { ...emptyGrant(), channel: null } };
+const rememberedYouTube = (): AuthState['youtube'] => {
+  const r = readJson<RememberedChannel>(CHANNEL_KEY);
+  return { ...emptyGrant(), channel: r?.title ?? null, channelId: r?.id ?? null };
+};
+let auth: AuthState = { ...emptyGrant(), user: null, youtube: rememberedYouTube() };
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -166,32 +217,49 @@ async function fetchUser(token: string): Promise<GoogleUser | null> {
   }
 }
 
-async function fetchChannelTitle(token: string): Promise<string | null> {
+async function fetchChannel(token: string): Promise<{ id: string | null; title: string | null }> {
   try {
     const r = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!r.ok) return null;
+    if (!r.ok) return { id: null, title: null };
     const data = await r.json();
-    return data.items?.[0]?.snippet?.title ?? null;
+    const item = data.items?.[0];
+    return { id: item?.id ?? null, title: item?.snippet?.title ?? null };
   } catch {
-    return null;
+    return { id: null, title: null };
   }
 }
 
-/** Signs in to a Google account (Drive and profile). Always shows the account chooser. */
-export async function signIn(): Promise<void> {
-  const grant = await requestGrant(ACCOUNT_SCOPES, 'select_account');
+/**
+ * Signs in to a Google account (Drive and profile). With `hint` (the email of
+ * the remembered account) Google can skip its account chooser; without it the
+ * chooser always shows.
+ */
+export async function signIn(hint?: string): Promise<void> {
+  const grant = hint ? await requestGrant(ACCOUNT_SCOPES, '', hint) : await requestGrant(ACCOUNT_SCOPES, 'select_account');
   const user = await fetchUser(grant.token!);
-  const switched = user?.email !== auth.user?.email;
+  const last = getLastAccount();
+  const switched = !!user && !!last && user.email !== last.email;
+  if (switched) writeJson(CHANNEL_KEY, null);
+  if (user) writeJson(ACCOUNT_KEY, user);
   auth = {
     ...auth,
     ...grant,
     user,
     // A different account means a different channel choice too.
-    youtube: switched ? { ...emptyGrant(), channel: null } : auth.youtube,
+    youtube: switched || (auth.user && user?.email !== auth.user.email) ? { ...emptyGrant(), channel: null, channelId: null } : auth.youtube,
   };
   notify();
+}
+
+function rememberChannel(grant: Grant, channel: { id: string | null; title: string | null }) {
+  writeJson(CHANNEL_KEY, {
+    id: channel.id,
+    title: channel.title,
+    scopes: [...grant.scopes].filter((s) => YOUTUBE_SCOPES.has(s)),
+    hint: auth.user?.email ?? '',
+  } satisfies RememberedChannel);
 }
 
 /**
@@ -199,16 +267,61 @@ export async function signIn(): Promise<void> {
  * account and channel chooser every time this runs.
  */
 export async function connectYouTube(extraScopes: string[] = []): Promise<void> {
-  const scopes = [...new Set([SCOPES.youtubeRead, ...auth.youtube.scopes, ...extraScopes])];
+  const remembered = readJson<RememberedChannel>(CHANNEL_KEY);
+  const scopes = [...new Set([SCOPES.youtubeRead, ...auth.youtube.scopes, ...(remembered?.scopes ?? []), ...extraScopes])];
   const grant = await requestGrant(scopes, 'select_account consent', auth.user?.email);
-  const channel = await fetchChannelTitle(grant.token!);
-  auth = { ...auth, youtube: { ...grant, channel } };
+  const channel = await fetchChannel(grant.token!);
+  rememberChannel(grant, channel);
+  auth = { ...auth, youtube: { ...grant, channel: channel.title, channelId: channel.id } };
   notify();
+}
+
+/**
+ * Gets a fresh token for the remembered channel without the channel chooser.
+ * Google may flash its window and close it by itself.
+ */
+async function reconnectYouTube(scopes: string[], hint: string): Promise<void> {
+  const grant = await requestGrant(scopes, '', hint);
+  const channel = await fetchChannel(grant.token!);
+  rememberChannel(grant, channel);
+  auth = { ...auth, youtube: { ...grant, channel: channel.title ?? auth.youtube.channel, channelId: channel.id ?? auth.youtube.channelId } };
+  notify();
+}
+
+/** True when a channel is remembered on this device but has no live token yet. */
+export function youTubeRemembered(): boolean {
+  return !auth.youtube.token && !!readJson<RememberedChannel>(CHANNEL_KEY);
+}
+
+/**
+ * Revokes Poditor's YouTube access at Google and forgets the channel.
+ * Google revokes every scope of a grant together, so when the YouTube channel
+ * is on the same Google account as the sign-in, the sign-in ends too.
+ * Returns true when the sign-in still works afterwards.
+ */
+export async function disconnectYouTube(): Promise<boolean> {
+  const token = auth.youtube.token;
+  writeJson(CHANNEL_KEY, null);
+  auth = { ...auth, youtube: { ...emptyGrant(), channel: null, channelId: null } };
+  notify();
+  if (!token) return true;
+  await new Promise<void>((resolve) => {
+    if (window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => resolve());
+    else resolve();
+  });
+  if (!auth.token) return false;
+  const stillThere = await fetchUser(auth.token);
+  if (!stillThere) {
+    auth = { ...emptyGrant(), user: null, youtube: { ...emptyGrant(), channel: null, channelId: null } };
+    notify();
+    return false;
+  }
+  return true;
 }
 
 export function signOut() {
   const tokens = [auth.token, auth.youtube.token].filter(Boolean) as string[];
-  auth = { ...emptyGrant(), user: null, youtube: { ...emptyGrant(), channel: null } };
+  auth = { ...emptyGrant(), user: null, youtube: rememberedYouTube() };
   notify();
   if (window.google?.accounts?.oauth2) tokens.forEach((t) => window.google!.accounts.oauth2.revoke(t));
 }
@@ -217,12 +330,16 @@ export function signOut() {
 export async function getToken(scope?: string): Promise<string> {
   if (scope && YOUTUBE_SCOPES.has(scope)) {
     const yt = auth.youtube;
-    if (!yt.token || !yt.scopes.has(scope)) {
+    const remembered = readJson<RememberedChannel>(CHANNEL_KEY);
+    if (!yt.token && remembered && remembered.scopes.includes(scope) && (!auth.user || remembered.hint === auth.user.email)) {
+      // Reload or new tab: reconnect to the remembered channel without the chooser.
+      await reconnectYouTube(remembered.scopes, remembered.hint || auth.user?.email || '');
+    } else if (!yt.token || !yt.scopes.has(scope)) {
       // First use, or a new permission (captions): show the channel chooser.
       await connectYouTube([scope]);
     } else if (Date.now() > yt.expiresAt) {
       const grant = await requestGrant([...yt.scopes], '', auth.user?.email);
-      auth = { ...auth, youtube: { ...grant, channel: yt.channel } };
+      auth = { ...auth, youtube: { ...grant, channel: yt.channel, channelId: yt.channelId } };
       notify();
     }
     if (!auth.youtube.token) throw new Error('Connect your YouTube channel first.');

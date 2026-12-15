@@ -1,7 +1,12 @@
-/** Read-only YouTube Data API calls. Poditor never writes to YouTube. */
+/**
+ * YouTube Data API calls. Poditor reads videos and captions, and writes only
+ * video metadata (title, description, tags) after the user approves each
+ * update on the Publish tab. It never changes visibility or uploads anything.
+ */
 import { gfetch, SCOPES } from './google.ts';
 import { parseCaptions } from './captions.ts';
 import type { Cue } from './types.ts';
+import type { Snippet } from './ytmeta.ts';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 
@@ -152,4 +157,45 @@ export async function fetchTranscript(videoId: string): Promise<{ cues: Cue[]; t
   const cues = parseCaptions(await res.text());
   if (cues.length === 0) throw new Error('The caption track came back empty.');
   return { cues, trackKind: pick.snippet.trackKind, language: pick.snippet.language };
+}
+
+/**
+ * Reads a video's snippet for editing. Uses the same permission as captions
+ * (youtube.force-ssl), which is also what videos.update needs. 1 quota unit.
+ */
+export async function getVideoSnippet(videoId: string): Promise<Snippet> {
+  const data = await get<{ items?: { id: string; snippet: Snippet }[] }>(
+    'videos',
+    { part: 'snippet', id: videoId },
+    SCOPES.captions,
+  );
+  const item = data.items?.[0];
+  if (!item) throw new Error("YouTube couldn't find that video, or it isn't on the connected channel.");
+  return item.snippet;
+}
+
+/**
+ * Sends a whole snippet to videos.update (50 quota units). The caller builds
+ * it with mergeSnippet so nothing the user didn't approve changes.
+ */
+export async function updateVideoSnippet(videoId: string, snippet: Record<string, unknown>): Promise<Snippet> {
+  const res = await gfetch(
+    `${API}/videos?part=snippet`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: videoId, snippet }) },
+    SCOPES.captions,
+  );
+  const body = (await res.json()) as { snippet?: Snippet };
+  if (!body.snippet) throw new Error('YouTube did not return the updated video.');
+  return body.snippet;
+}
+
+/** Plain words for the errors people are likely to hit when updating a video. */
+export function explainUpdateError(err: unknown): string {
+  const status = (err as { status?: number }).status;
+  const message = (err as Error).message ?? String(err);
+  if (/title.*(test|experiment)/i.test(message)) return 'YouTube is running a title test on this video, so the title cannot be changed until the test ends.';
+  if (status === 403) return `YouTube refused the change. The video has to be on the channel you connected. (${message})`;
+  if (status === 400) return `YouTube rejected the values. (${message})`;
+  if (status === 404) return "YouTube couldn't find that video.";
+  return message;
 }

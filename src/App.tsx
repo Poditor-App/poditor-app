@@ -9,12 +9,19 @@ import Episodes from './pages/Episodes.tsx';
 import EpisodeDetail from './pages/EpisodeDetail.tsx';
 import Settings from './pages/Settings.tsx';
 import { useAuth } from './lib/google.ts';
-import { getSetting, setSetting } from './lib/store.ts';
+import { getSetting, pruneExpired, setSetting } from './lib/store.ts';
 import { startSync, stopSync } from './lib/sync.ts';
 
 export default function App() {
   const auth = useAuth();
   const [localMode, setLocalMode] = useState(() => getSetting('localMode', false));
+
+  // YouTube's 30-day storage rule: drop expired transcripts and snapshots while the app stays open.
+  useEffect(() => {
+    pruneExpired();
+    const t = setInterval(pruneExpired, 60 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     if (auth.token) void startSync();

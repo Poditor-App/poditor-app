@@ -1,3 +1,32 @@
+# Poditor Studio v0.3.0 (alpha): update YouTube from the Publish tab
+
+## Update an existing YouTube video
+- **New YouTube card on the Publish tab.** Click **Load from YouTube** to see the linked video's current title, description and tags next to what Digital Producer wrote. Tick the fields you want to change, edit the proposed text if you like, then **Review changes**.
+- **Chapters go in the description.** YouTube reads chapters from timestamps in the description, so Poditor adds your chapters under the Digital Producer description and checks YouTube's rules first: start at 00:00, at least three, each at least 10 seconds.
+- **Nothing is sent without your approval.** Fields start unticked. The review step lists exactly what changes on which video and channel, and only **Update YouTube** sends it. Poditor never changes a video's visibility, thumbnail or anything else.
+- **Safe updates.** Right before sending, Poditor reads the video again. If anything changed on YouTube since you loaded it, Poditor stops and shows you the new values. Fields you did not tick are sent back exactly as YouTube had them, and afterwards Poditor reads the video once more and reports each field as updated or not.
+- **Restore for 30 days.** Before each update Poditor saves the video's previous title, description and tags. **Restore previous** puts them back, with the same review step. YouTube's rules only let Poditor keep that copy for 30 days, so it is deleted after that.
+- **Same Google permission.** The YouTube permission Poditor already asks for when you request transcripts also covers these updates, so there is nothing new to approve at Google.
+- **Quota.** Each update uses about 52 of the project's 10,000 daily YouTube units.
+
+## Stays connected better
+- **Poditor remembers your account and channel** on this device (your email and channel name only, never a Google token). After a reload, the sign-in page offers **Continue as** your account, and the next YouTube action reconnects to the same channel without the channel chooser. Google may still show its window for a moment. Staying signed in across days needs the Worker-held tokens from the integration plan, which are not in this release.
+
+## Your data
+- **Terms and Privacy.** The sign-in page now says that signing in means you agree to the Terms of Service and Privacy Policy, with links to both. Settings links to them too.
+- **Deletes are real.** Deleting a show or episode removes it from Poditor right away, and it is erased from the database for good after 7 days.
+- **Delete my data.** Settings has a button that erases your shows, episodes and account record from Poditor's database right away, removes Poditor's old data file from your Drive if there is one, clears this browser, and signs you out of Google. Exported transcripts and show notes in your Drive stay yours.
+- **Disconnect YouTube.** Settings has a button that revokes Poditor's YouTube access at Google and removes the transcripts and video snapshots Poditor got from YouTube. Digital Producer text stays.
+- **Transcripts follow YouTube's 30-day rule.** YouTube lets apps keep caption text for 30 days. The transcript card shows when it expires; **Request again** refreshes it for another 30 days. After that the transcript is removed from Poditor (in the browser and, by a daily job, in the database). Titles, descriptions and chapters you already made stay.
+
+## Other changes
+- **Alpha, not beta.** Poditor Studio is now labeled alpha.
+- **Show names.** The empty Shows page no longer names Lock Stock & Talk.
+- **Daily cleanup job.** The Worker now runs once a day (Cloudflare Cron Trigger, free plan) to erase deleted items after 7 days and expired transcripts and snapshots after 30 days.
+
+## Not in this release
+- Worker-held Google refresh tokens, Buzzsprout and other hosts, thumbnails, playlists, visibility and category editing. These wait for separate approval.
+
 # Poditor Studio v0.2.2: capitalized name
 
 - **The app is now "Poditor Studio"** (and "Poditor" for short), with capitals, in the sidebar, the sign-in page, the browser tab and the Publish tab. Domains, repo names and file names stay lowercase.
@@ -31,9 +60,9 @@
 - AI keys stay in your browser and are never sent to the database.
 - Until the database is set up, Poditor keeps saving to Drive exactly as before.
 
-# Poditor Studio v0.1.0 (beta)
+# Poditor Studio v0.1.0 (alpha)
 
-First beta of the studio app at studio.poditor.app.
+First alpha of the studio app at studio.poditor.app.
 
 ## Shows
 - Add any number of shows. Each one links to a YouTube channel or playlist.
