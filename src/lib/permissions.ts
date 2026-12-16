@@ -36,6 +36,7 @@ const FIELD_SECTION: Record<string, Section> = {
   videoId: 'transcript',
   videoTitle: 'transcript',
   transcript: 'transcript',
+  nameFixes: 'transcript',
   ai: 'producer',
   checklist: 'publish',
   published: 'publish',

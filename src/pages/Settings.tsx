@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import DigitalProducerSettings from '../components/DigitalProducerSettings.tsx';
 import { PROVIDERS, complete, getLlmKey, getLlmSettings, isKeyRemembered, setLlmKey, setLlmSettings } from '../lib/llm.ts';
 import { getData, getSetting, replaceData, setSetting } from '../lib/store.ts';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme.ts';
@@ -30,6 +32,11 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   const saveLlm = (next: typeof llm) => {
     setLlm(next);
@@ -46,7 +53,8 @@ export default function Settings() {
       </div>
 
       <div className="grid grid-2">
-        <div className="card stack">
+        <div className="stack" style={{ gap: 16 }}>
+        <div className="card stack" id="ai-provider">
           <h2>AI provider</h2>
           <p className="small muted">
             Optional. Digital Producer works without AI. Connect your own AI account here, then turn on Use AI on an episode's Digital Producer tab to have AI write instead. Requests go straight from this browser to the provider; Poditor never sees your key.
@@ -113,6 +121,8 @@ export default function Settings() {
           </div>
           {test.state === 'ok' && <p className="notice small">Connected.</p>}
           {test.state === 'error' && <ErrorNote error={test.message ?? 'Failed'} />}
+        </div>
+        <DigitalProducerSettings />
         </div>
 
         <div className="stack" style={{ gap: 16 }}>

@@ -3,8 +3,18 @@
  * already holds (Plan, Rundown, Films, transcript) and the show's writing
  * profile. Runs entirely in the browser with no provider or key.
  */
-import type { Chapter, Cue, Episode, Film, Segment, Show } from './types.ts';
+import type { Chapter, Cue, DescBlock, Episode, Film, Segment, Show } from './types.ts';
 import { normalizeChapters } from './writing.ts';
+import {
+  applyTextRules,
+  coversLead,
+  dropNeverUseSentences,
+  hasNeverUse,
+  isDateOnly,
+  rulesOf,
+  withAlwaysUse,
+  type DpRules,
+} from './dpRules.ts';
 
 const STOP = new Set(
   `a about above after again against all also am an and any are aren't as at be because been before being below between both
@@ -20,7 +30,7 @@ oh um uh uh-huh hmm mean know kind sort going actually basically literally prett
 gonna wanna kinda even still back first good great made make makes making many maybe never next another anything everything
 look looks looking come comes coming going goes went thats dont didnt doesnt isnt cant wont youre theyre were weve ive
 whatever whole always every getting give given takes take took want wanted wants feel feels felt talk talking talked
-episode show today tonight time times year years definitely probably absolutely totally honestly anyway else need two three one`.split(/\s+/),
+episode show live chat stream streaming today tonight time times year years definitely probably absolutely totally honestly anyway else need two three one`.split(/\s+/),
 );
 
 const INTRO_OUTRO = /^(intro|introduction|welcome|cold open|open|opening|outro|wrap|wrap up|wrap-up|closing|close|sign off|sign-off|end)$/i;
@@ -39,20 +49,8 @@ function listJoin(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function avoidList(show: Show): string[] {
-  return show.profile.avoidWords
-    .split(',')
-    .map((w) => w.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function hasAvoided(text: string, avoid: string[]): boolean {
-  const t = text.toLowerCase();
-  return avoid.some((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(t));
-}
-
 /** Cuts text to max characters at a word boundary. */
-function fit(text: string, max: number): string {
+export function fit(text: string, max: number): string {
   if (!max || text.length <= max) return text;
   const cut = text.slice(0, max + 1);
   const space = cut.lastIndexOf(' ');
@@ -60,7 +58,7 @@ function fit(text: string, max: number): string {
 }
 
 /** Cuts text to max characters at a sentence or line boundary where it can. */
-function fitSentences(text: string, max: number): string {
+export function fitSentences(text: string, max: number): string {
   if (!max || text.length <= max) return text;
   const cut = text.slice(0, max);
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('\n'), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
@@ -135,67 +133,93 @@ function transcriptTopics(episode: Episode, limit = 8): string[] {
   return out.slice(0, limit);
 }
 
-/** Fills a show's Title format. Supports {film}, {year}, {show}, {title}, {guest}, {topic} and the "Film Title (Year)" example. */
-function applyFormat(format: string, v: { film?: string; year?: string; show: string; title?: string; guest?: string; topic?: string }): string {
-  if (!format.trim()) return '';
-  let used = false;
-  let out = format.replace(/\{(film|year|show|title|guest|guests|topic)\}/gi, (_, k: string) => {
-    used = true;
-    const key = k.toLowerCase();
-    if (key === 'film') return v.film ?? '';
-    if (key === 'year') return v.year ?? '';
-    if (key === 'show') return v.show;
-    if (key === 'title') return v.title ?? '';
-    if (key === 'topic') return v.topic ?? '';
-    return v.guest ?? '';
-  });
-  if (!used && /film title/i.test(out) && v.film) {
-    used = true;
-    out = out.replace(/film title/i, v.film);
-    out = out.replace(/\(\s*year\s*\)/i, v.year ? `(${v.year})` : '').replace(/\byear\b/i, v.year ?? '');
-  }
-  if (!used) return '';
-  return clean(out.replace(/\(\s*\)/g, '').replace(/\s+([|:,])/g, ' $1').replace(/^[\s|:,-]+|[\s|:,-]+$/g, ''));
+/** Pieces a title pattern can use. */
+interface TitleVars {
+  film?: string;
+  year?: string;
+  show: string;
+  title?: string;
+  topic?: string;
+  guest?: string;
+  segment?: string;
+  talked?: string;
 }
 
-export function contextTitles(show: Show, episode: Episode): string[] {
-  const max = show.profile.titleMaxChars;
-  const avoid = avoidList(show);
+/** Fills one title pattern. Returns '' when the pattern needs a piece this episode doesn't have. */
+export function fillPattern(pattern: string, v: TitleVars, credit: DpRules['guestCredit'] = 'description'): string {
+  if (!pattern.trim()) return '';
+  let missing = false;
+  let used = false;
+  const out = pattern.replace(/\{\s*(film|year|show|title|guest|guests|topic|segment|talked about)\s*\}/gi, (_, k: string) => {
+    used = true;
+    const key = k.toLowerCase().replace(/\s+/g, ' ');
+    let val: string | undefined;
+    if (key === 'film') val = v.film;
+    else if (key === 'year') val = v.year;
+    else if (key === 'show') val = v.show;
+    else if (key === 'title') val = v.title;
+    else if (key === 'topic') val = v.topic;
+    else if (key === 'segment') val = v.segment;
+    else if (key === 'talked about') val = v.talked;
+    else val = credit === 'never' ? undefined : v.guest;
+    if (!val && key !== 'year') missing = true;
+    return val ?? '';
+  });
+  if (!used || missing) return '';
+  return clean(out.replace(/\(\s*\)/g, '').replace(/\s+([:,])/g, '$1').replace(/\s+\|/g, ' |').replace(/^[\s|:,-]+|[\s|:,-]+$/g, ''));
+}
+
+/** The show's name, or nothing when the replay title is only a date or "live stream". */
+function descriptiveTitle(title: string, show: Show): string {
+  return title && !isDateOnly(title, show.name) ? title : '';
+}
+
+export function contextTitles(show: Show, episode: Episode, rules: DpRules = rulesOf(show)): string[] {
+  const max = rules.titleMax;
   const film = episode.films[0];
   const guests = guestNames(episode);
-  const title = workingTitle(episode);
+  const title = descriptiveTitle(workingTitle(episode), show);
   const topic = clean(episode.topic);
   const segs = mainSegments(episode);
-  const vars = { film: film?.title, year: film?.year, show: show.name, title, guest: listJoin(guests), topic };
+  const topics = transcriptTopics(episode, 4).map(titleCase);
+  const vars: TitleVars = {
+    film: film?.title,
+    year: film?.year,
+    show: show.name,
+    title: title && film && title.toLowerCase().includes(film.title.toLowerCase()) && title.length <= film.title.length + 3 ? '' : title,
+    guest: listJoin(guests.slice(0, 2)),
+    topic: topic && film && topic.toLowerCase().includes(film.title.toLowerCase()) ? '' : topic,
+    segment: segs[0] ? clean(segs[0].title) : undefined,
+    talked: topics.length ? listJoin(topics.slice(0, 2)) : undefined,
+  };
+  // A topic that already names the film stands on its own.
+  const extra: string[] = [];
+  if (topic && vars.topic === '') extra.push(topic);
 
   const options: string[] = [];
-  options.push(applyFormat(show.profile.titleFormat, vars));
-  if (title) options.push(title);
-  if (film) {
-    options.push(`${filmLabel(film)} | ${show.name}`);
-    if (title && !title.toLowerCase().includes(film.title.toLowerCase())) options.push(`${film.title}: ${title}`);
-    if (episode.films.length > 1) options.push(listJoin(episode.films.slice(0, 3).map((f) => f.title)));
-    if (film.director) options.push(`${film.title}, the ${film.director} film | ${show.name}`);
+  for (const p of rules.titlePatterns) {
+    options.push(fillPattern(p, vars, rules.guestCredit));
+    if (extra.length && /^\s*\{\s*topic\s*\}\s*$/i.test(p)) options.push(...extra.splice(0));
   }
-  if (topic) options.push(film && !topic.toLowerCase().includes(film.title.toLowerCase()) ? `${film.title}: ${topic}` : topic);
-  if (guests.length) options.push(`${film?.title || title || topic || show.name} with ${listJoin(guests.slice(0, 2))}`);
-  if (segs[0] && (film || title)) options.push(`${film?.title || title}: ${clean(segs[0].title)}`);
-  if (title && film) options.push(`${title} | ${show.name}`);
-  const topics = transcriptTopics(episode, 4).map(titleCase);
-  if (topics.length) {
-    const lead = film?.title || title;
-    if (lead) options.push(`${lead}: ${listJoin(topics.slice(0, 2))}`);
-    options.push(`${listJoin(topics.slice(0, 3))} | ${show.name}`);
-    options.push(`${topics[0]} | ${show.name}`);
-    if (topics.length > 1) options.push(listJoin(topics.slice(0, 2)));
-  }
+  options.push(...extra);
+  if (episode.films.length > 1) options.push(listJoin(episode.films.slice(0, 3).map((f) => f.title)));
+
+  const credit = (t: string) => {
+    if (!guests.length || !t || rules.guestCredit === 'description' || rules.guestCredit === 'never') return t;
+    if (guests.some((g) => t.includes(g))) return t;
+    const who = listJoin(guests.slice(0, 2));
+    const add = rules.guestCredit === 'featuring' ? ` ft. ${who}` : ` with ${who}`;
+    return (t + add).length <= max ? t + add : t;
+  };
 
   const seen = new Set<string>();
   const out: string[] = [];
   for (const o of options) {
-    const t = fit(clean(o), max);
+    let t = applyTextRules(credit(clean(o)), rules);
+    t = fit(t, max);
     const k = t.toLowerCase();
-    if (!t || seen.has(k) || hasAvoided(t, avoid)) continue;
+    if (!t || seen.has(k) || hasNeverUse(t, rules) || isDateOnly(t, show.name)) continue;
+    if (!rules.allowQuestions && /\?\s*$/.test(t)) continue;
     seen.add(k);
     out.push(t);
     if (out.length === 5) break;
@@ -204,7 +228,6 @@ export function contextTitles(show: Show, episode: Episode): string[] {
   return out;
 }
 
-/** One or two opening sentences: show, films and guests. */
 /** Ends a line with a question mark when it reads as a question, otherwise a full stop. */
 function punctuate(s: string): string {
   const t = clean(s).replace(/[.!]+$/, '');
@@ -212,30 +235,40 @@ function punctuate(s: string): string {
   return /^(is|are|was|were|do|does|did|can|could|should|would|will|who|what|which|why|how|where|when)\b/i.test(t) ? `${t}?` : `${t}.`;
 }
 
-function opening(show: Show, episode: Episode): string {
+/** What the episode is about, in one or two sentences, without the opening line. */
+function aboutText(show: Show, episode: Episode): string {
   const films = episode.films;
   const topic = clean(episode.topic);
-  const guests = guestNames(episode);
   const parts: string[] = [];
   if (films.length === 1) {
     const f = films[0];
-    let s = `On this episode of ${show.name}: ${filmLabel(f)}`;
+    let s = filmLabel(f);
     if (f.director) s += `, directed by ${f.director}`;
     if (f.cast.length) s += `${f.director ? ' and' : ','} starring ${listJoin(f.cast.slice(0, 3))}`;
     parts.push(`${s}.`);
     if (topic && !topic.toLowerCase().includes(f.title.toLowerCase())) parts.push(punctuate(topic));
   } else if (films.length > 1) {
-    parts.push(`On this episode of ${show.name}: ${listJoin(films.map(filmLabel))}.`);
+    parts.push(`${listJoin(films.map(filmLabel))}.`);
     if (topic) parts.push(punctuate(topic));
   } else if (topic) {
-    parts.push(`On this episode of ${show.name}: ${punctuate(topic)}`);
-  } else if (workingTitle(episode)) {
-    parts.push(`On this episode of ${show.name}: ${punctuate(workingTitle(episode))}`);
+    parts.push(punctuate(topic));
+  } else if (descriptiveTitle(workingTitle(episode), show)) {
+    parts.push(punctuate(workingTitle(episode)));
   } else if (transcriptTopics(episode).length) {
-    parts.push(`On this episode of ${show.name}: ${listJoin(transcriptTopics(episode, 3).map(titleCase))}.`);
+    parts.push(`${listJoin(transcriptTopics(episode, 3).map(titleCase))}.`);
   }
-  if (guests.length) parts.push(`Joined by ${listJoin(guests)}.`);
   return parts.join(' ');
+}
+
+function capitalize(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+function openingText(show: Show, episode: Episode, rules: DpRules, withLine: boolean): string {
+  const about = aboutText(show, episode);
+  if (!about) return '';
+  const line = withLine ? clean(rules.openingLine.replace(/\{\s*show\s*\}/gi, show.name)) : '';
+  return line ? `${line} ${about}` : capitalize(about);
 }
 
 function notesText(episode: Episode): string[] {
@@ -245,54 +278,91 @@ function notesText(episode: Episode): string[] {
     .filter(Boolean);
 }
 
-function asSentence(s: string): string {
-  return punctuate(s);
-}
-
-export function contextSummary(show: Show, episode: Episode): string {
-  const p1 = opening(show, episode);
-  const segs = mainSegments(episode).map((s) => clean(s.title));
-  const notes = notesText(episode);
-  const p2: string[] = [];
-  if (segs.length) p2.push(`The episode covers ${listJoin(segs)}.`);
-  else if (transcriptTopics(episode).length > 3) p2.push(`Also talked about: ${listJoin(transcriptTopics(episode).slice(3))}.`);
-  notes.forEach((n) => p2.push(asSentence(n)));
-  const text = [p1, p2.join(' ')].filter(Boolean).join('\n\n');
-  if (!text) throw new Error(NOTHING);
-  return fitSentences(text, show.profile.summaryMaxChars);
-}
-
-export function contextDescription(show: Show, episode: Episode): string {
-  const max = show.profile.descriptionMaxChars;
-  const p1 = opening(show, episode);
-  const notes = notesText(episode).map(asSentence).join(' ');
-  let segs = mainSegments(episode).map((s) => {
-    const pts = clean(s.points.split('\n')[0] ?? '');
-    return `- ${clean(s.title)}${pts ? `: ${pts}` : ''}`;
-  });
-  if (!segs.length) segs = transcriptTopics(episode, 6).map((t) => `- ${titleCase(t)}`);
-  const filmLines = episode.films.length > 1
-    ? episode.films.map((f) => `- ${filmLabel(f)}${f.director ? `, directed by ${f.director}` : ''}`)
-    : [];
-  const build = (segCount: number, filmCount: number) =>
-    [
-      p1,
-      notes,
-      segCount ? `In this episode:\n${segs.slice(0, segCount).join('\n')}` : '',
-      filmCount ? `Films discussed:\n${filmLines.slice(0, filmCount).join('\n')}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  let segCount = segs.length;
-  let filmCount = filmLines.length;
-  let text = build(segCount, filmCount);
-  while (max && text.length > max && (filmCount > 0 || segCount > 0)) {
-    if (filmCount > 0) filmCount--;
-    else segCount--;
-    text = build(segCount, filmCount);
+/** Builds text from the blocks in order. `list` makes the Rundown and Films blocks bullet lists. */
+function buildBlocks(
+  show: Show,
+  episode: Episode,
+  rules: DpRules,
+  order: DescBlock[],
+  list: boolean,
+  counts: { segs: number; films: number },
+): string {
+  const on = order.filter((b) => b.on).map((b) => b.id);
+  const guests = guestNames(episode);
+  const segs = mainSegments(episode);
+  const topics = transcriptTopics(episode, 8);
+  const hasOpening = on.includes('opening');
+  const parts: string[] = [];
+  const about = openingText(show, episode, rules, hasOpening);
+  let aboutUsed = false;
+  for (const id of on) {
+    if (id === 'opening' && about) {
+      parts.push(about);
+      aboutUsed = true;
+    } else if (id === 'guests' && guests.length) {
+      parts.push(`Joined by ${listJoin(guests)}.`);
+    } else if (id === 'notes') {
+      const n = notesText(episode).map(punctuate).join(' ');
+      if (n) parts.push(n);
+    } else if (id === 'rundown') {
+      if (list) {
+        let items = segs.map((s) => {
+          const pts = clean(s.points.split('\n')[0] ?? '');
+          return `- ${clean(s.title)}${pts ? `: ${pts}` : ''}`;
+        });
+        if (!items.length) items = topics.slice(0, 6).map((t) => `- ${titleCase(t)}`);
+        items = items.slice(0, counts.segs);
+        if (items.length) parts.push(`In this episode:\n${items.join('\n')}`);
+      } else if (segs.length) {
+        parts.push(`${coversLead(rules, show.name)} ${listJoin(segs.slice(0, counts.segs).map((s) => clean(s.title)))}.`);
+      } else if (topics.length > 3 && aboutUsed) {
+        parts.push(`Also talked about: ${listJoin(topics.slice(3))}.`);
+      } else if (topics.length && !aboutUsed) {
+        parts.push(`${coversLead(rules, show.name)} ${listJoin(topics.slice(0, 4))}.`);
+      }
+    } else if (id === 'films' && episode.films.length > (list && hasOpening ? 1 : 0)) {
+      const films = episode.films.slice(0, counts.films);
+      if (!films.length) continue;
+      if (list) parts.push(`Films discussed:\n${films.map((f) => `- ${filmLabel(f)}${f.director ? `, directed by ${f.director}` : ''}`).join('\n')}`);
+      else parts.push(`Films discussed: ${listJoin(films.map(filmLabel))}.`);
+    } else if (id === 'signoff' && rules.signOff.trim()) {
+      parts.push(rules.signOff.trim().replace(/\{\s*show\s*\}/gi, show.name));
+    } else if (id === 'links' && rules.links.trim()) {
+      parts.push(rules.links.trim());
+    }
   }
+  if (!list) {
+    // The summary reads as one or two short paragraphs.
+    const [first, ...rest] = parts;
+    return [first, rest.join(' ')].filter(Boolean).join('\n\n');
+  }
+  return parts.join('\n\n');
+}
+
+/** Builds with fewer list items until the text fits, then trims at a sentence. */
+function buildFitted(show: Show, episode: Episode, rules: DpRules, order: DescBlock[], list: boolean, max: number): string {
+  const counts = { segs: 50, films: 20 };
+  let text = buildBlocks(show, episode, rules, order, list, counts);
+  counts.segs = Math.min(counts.segs, Math.max(mainSegments(episode).length, 6));
+  counts.films = episode.films.length;
+  const reserve = rules.alwaysUse.join(' ').length + (rules.alwaysUse.length ? 2 : 0);
+  while (max && text.length + reserve > max && (counts.films > 0 || counts.segs > 0)) {
+    if (counts.films > 0) counts.films--;
+    else counts.segs--;
+    text = buildBlocks(show, episode, rules, order, list, counts);
+  }
+  text = applyTextRules(text, rules);
+  text = dropNeverUseSentences(text, rules);
   if (!text) throw new Error(NOTHING);
-  return fitSentences(text, max);
+  return withAlwaysUse(text, rules, max, fitSentences);
+}
+
+export function contextSummary(show: Show, episode: Episode, rules: DpRules = rulesOf(show)): string {
+  return buildFitted(show, episode, rules, rules.summaryBlocks, false, rules.summaryMax);
+}
+
+export function contextDescription(show: Show, episode: Episode, rules: DpRules = rulesOf(show)): string {
+  return buildFitted(show, episode, rules, rules.descriptionBlocks, true, rules.descriptionMax);
 }
 
 function cueWords(cues: Cue[]): string[][] {
@@ -304,10 +374,11 @@ function cueWords(cues: Cue[]): string[][] {
  * where its words are first said near the planned time; the planned minutes
  * are used when there is no match or no transcript.
  */
-export function contextChapters(episode: Episode): Chapter[] {
+export function contextChapters(episode: Episode, rules?: DpRules): Chapter[] {
+  const titleMax = rules?.chapterTitleMax || 60;
   const segs = episode.rundown.filter((s) => clean(s.title));
   const cues = episode.transcript?.cues ?? [];
-  if (!segs.length && cues.length) return transcriptChapters(cues);
+  if (!segs.length && cues.length) return transcriptChapters(cues, titleMax);
   if (!segs.length) throw new Error('Add segments on the Rundown tab, or request the transcript, so Digital Producer can build chapters.');
   const duration = cues.length ? cues[cues.length - 1].end : 0;
   const plannedTotal = segs.reduce((n, s) => n + Math.max(0, s.minutes || 0), 0) * 60;
@@ -347,7 +418,7 @@ export function contextChapters(episode: Episode): Chapter[] {
     const h = Math.floor(start / 3600);
     const m = Math.floor((start % 3600) / 60);
     const sec = Math.floor(start % 60);
-    raw.push({ time: `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, title: clean(s.title).slice(0, 60) });
+    raw.push({ time: `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, title: fit(clean(s.title), titleMax) });
   });
   return normalizeChapters(raw, duration);
 }
@@ -357,7 +428,7 @@ export function contextChapters(episode: Episode): Chapter[] {
  * about 10 minutes and names each by the words said most in it compared with
  * the rest of the video.
  */
-function transcriptChapters(cues: Cue[]): Chapter[] {
+function transcriptChapters(cues: Cue[], titleMax = 60): Chapter[] {
   const duration = cues[cues.length - 1].end;
   const n = Math.max(1, Math.min(12, Math.round(duration / 600)));
   const cw = cueWords(cues);
@@ -392,17 +463,16 @@ function transcriptChapters(cues: Cue[]): Chapter[] {
       title = picked.length ? listJoin(picked.map(titleCase)) : `Part ${i + 1}`;
     }
     const s = Math.floor(p.start);
-    raw.push({ time: `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, title: title.slice(0, 60) });
+    raw.push({ time: `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, title: fit(title, titleMax) });
   });
   return normalizeChapters(raw, duration);
 }
 
-export function contextKeywords(show: Show, episode: Episode): string[] {
-  const avoid = avoidList(show);
+export function contextKeywords(show: Show, episode: Episode, rules: DpRules = rulesOf(show)): string[] {
   const out: string[] = [];
   const add = (k: string) => {
-    const t = clean(k).toLowerCase();
-    if (t && !out.includes(t) && !hasAvoided(t, avoid)) out.push(t);
+    const t = applyTextRules(clean(k), rules).toLowerCase();
+    if (t && !out.includes(t) && !hasNeverUse(t, rules)) out.push(t);
   };
   episode.films.forEach((f) => {
     add(f.title);

@@ -5,6 +5,7 @@ import { getEpisodeById, updateEpisode } from '../../lib/store.ts';
 import { generateSection, chaptersToText, textToChapters, SECTION_LABELS, type Section } from '../../lib/writing.ts';
 import { getLlmKey, getLlmSettings, getUseAi, setUseAi, PROVIDERS } from '../../lib/llm.ts';
 import { CharCounter, ErrorNote } from '../../components/bits.tsx';
+import { isDateOnly } from '../../lib/dpRules.ts';
 
 const ORDER: Section[] = ['titles', 'spotifySummary', 'youtubeDescription', 'chapters', 'keywords'];
 
@@ -26,7 +27,10 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
       // Read the latest copy so parallel runs and edits are not lost.
       const fresh = getEpisodeById(episode.id) ?? episode;
       const r = await generateSection(section, show, fresh, useAi);
-      if (r.section === 'titles') setAi({ titles: r.titles, chosenTitle: ai.chosenTitle || r.titles[0] || '' });
+      if (r.section === 'titles') {
+        const kept = ai.chosenTitle && !isDateOnly(ai.chosenTitle, show.name) ? ai.chosenTitle : '';
+        setAi({ titles: r.titles, chosenTitle: kept || r.titles[0] || '' });
+      }
       else if (r.section === 'chapters') {
         setAi({ chapters: r.chapters });
         setChapterDraft(null);
@@ -67,8 +71,8 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
           <h2>Digital Producer</h2>
           <p className="small muted">
             {useAi
-              ? `Writes with AI (${PROVIDERS[llm.provider].label}, ${llm.model}) from the transcript, your plan, rundown, film details and ${show.name}'s writing profile.`
-              : `Writes from this episode's context: the plan, rundown, film details and transcript, shaped by ${show.name}'s writing profile. No AI needed.`}
+              ? `Writes with AI (${PROVIDERS[llm.provider].label}, ${llm.model}) from the transcript, your plan, rundown, film details and ${show.name}'s Digital Producer rules.`
+              : `Writes from this episode's context: the plan, rundown, film details and transcript, shaped by ${show.name}'s Digital Producer rules. No AI needed.`}
           </p>
           {hasKey ? (
             <label className="checkbox small">
@@ -114,6 +118,12 @@ export default function WritingTab({ episode, show }: { episode: Episode; show: 
             <input type="text" value={ai.chosenTitle} onChange={(e) => setAi({ chosenTitle: e.target.value })} />
           </label>
           <CharCounter value={ai.chosenTitle} max={show.profile.titleMaxChars} />
+          {ai.titles.length > 0 && !useAi && (
+            <p className="small muted">
+              Written from your <Link to={`/settings?show=${show.id}#digital-producer`}>Digital Producer rules</Link>.{' '}
+              {hasKey ? 'Use AI writes fresher phrasing.' : <>Use AI writes fresher phrasing: <Link to="/settings#ai-provider">connect an AI provider</Link>.</>}
+            </p>
+          )}
         </div>
       </div>
 

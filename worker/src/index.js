@@ -12,7 +12,7 @@
  *
  * GET /health                         -> { ok, db }
  * GET /search?query=Heat&year=1995  -> { results: [{ id, title, year, posterPath, overview }] }
- * GET /movie/949                     -> { tmdbId, title, year, posterPath, director, cast, runtime, overview }
+ * GET /movie/949                     -> { tmdbId, title, year, posterPath, director, cast, writers, characters, runtime, overview }
  */
 import { handleApi, HttpError } from './api.js';
 import { runRetention } from './retention.js';
@@ -106,6 +106,12 @@ export default {
             posterPath: m.poster_path,
             director: crew.filter((c) => c.job === 'Director').map((c) => c.name).join(', ') || undefined,
             cast: (m.credits?.cast || []).slice(0, 10).map((c) => c.name),
+            writers: [...new Set(crew.filter((c) => c.department === 'Writing').map((c) => c.name))].slice(0, 6),
+            characters: (m.credits?.cast || [])
+              .slice(0, 10)
+              .flatMap((c) => (c.character || '').split(/\s*\/\s*/))
+              .map((c) => c.replace(/\s*\((voice|uncredited)\)/gi, '').trim())
+              .filter((c) => c && !/^(himself|herself|themselves|self)$/i.test(c)),
             runtime: m.runtime || null,
             overview: m.overview,
           },

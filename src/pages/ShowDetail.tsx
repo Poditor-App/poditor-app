@@ -4,7 +4,8 @@ import { createEpisode, deleteShow, updateShow, useData, useShow } from '../lib/
 import { getSourceName } from '../lib/youtube.ts';
 import { hasYouTube, isSignedIn } from '../lib/google.ts';
 import { ErrorNote, StatusBadge, formatDate } from '../components/bits.tsx';
-import type { ShowProfile } from '../lib/types.ts';
+import type { Show } from '../lib/types.ts';
+import { rulesOf } from '../lib/dpRules.ts';
 import { refreshFeed } from '../lib/rss.ts';
 import { refreshFromServer, useSyncStatus } from '../lib/sync.ts';
 import FeedHeader from '../components/FeedHeader.tsx';
@@ -58,7 +59,6 @@ export default function ShowDetail() {
   const episodes = data.episodes
     .filter((e) => e.showId === show.id)
     .sort((a, b) => (b.airDate || b.createdAt).localeCompare(a.airDate || a.createdAt));
-  const setProfile = (patch: Partial<ShowProfile>) => updateShow(show.id, { profile: { ...show.profile, ...patch } });
 
   const id = show.id;
   async function fillChannelName() {
@@ -169,6 +169,10 @@ export default function ShowDetail() {
             {!isSignedIn() && <span className="small muted">Sign in with Google to load the feed.</span>}
           </div>
           <ErrorNote error={feedError} />
+          <label className="checkbox">
+            <input type="checkbox" checked={show.filmLookup} onChange={(e) => updateShow(show.id, { filmLookup: e.target.checked })} />
+            Film lookup (TMDB) for this show
+          </label>
           <div className="row">
             <button className="btn" disabled={!show.youtubeSource.trim() || lookingUp || !isSignedIn()} onClick={fillChannelName}>
               {lookingUp ? 'Looking up…' : 'Use channel name'}
@@ -179,47 +183,13 @@ export default function ShowDetail() {
         </div>
 
         <div className="card stack">
-          <h2>Writing profile</h2>
-          <label className="field">
-            Tone
-            <textarea rows={2} value={show.profile.tone} onChange={(e) => setProfile({ tone: e.target.value })} />
-          </label>
-          <label className="field">
-            Title format
-            <input
-              type="text"
-              placeholder="e.g. Film Title (Year) | Popcorn Tribunal"
-              value={show.profile.titleFormat}
-              onChange={(e) => setProfile({ titleFormat: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            Words to avoid
-            <input
-              type="text"
-              placeholder="comma separated"
-              value={show.profile.avoidWords}
-              onChange={(e) => setProfile({ avoidWords: e.target.value })}
-            />
-          </label>
-          <div className="grid grid-3">
-            <label className="field">
-              Title max
-              <input type="number" min={20} value={show.profile.titleMaxChars} onChange={(e) => setProfile({ titleMaxChars: Number(e.target.value) || 70 })} />
-            </label>
-            <label className="field">
-              Summary max
-              <input type="number" min={100} max={4000} value={show.profile.summaryMaxChars} onChange={(e) => setProfile({ summaryMaxChars: Number(e.target.value) || 600 })} />
-            </label>
-            <label className="field">
-              Description max
-              <input type="number" min={200} max={5000} value={show.profile.descriptionMaxChars} onChange={(e) => setProfile({ descriptionMaxChars: Number(e.target.value) || 1500 })} />
-            </label>
+          <h2>Digital Producer</h2>
+          <p className="small muted">{dpSummary(show)}</p>
+          <div className="row">
+            <Link className="btn" to={`/settings?show=${show.id}#digital-producer`}>
+              {editable ? 'Edit rules' : 'See rules'}
+            </Link>
           </div>
-          <label className="checkbox">
-            <input type="checkbox" checked={show.filmLookup} onChange={(e) => updateShow(show.id, { filmLookup: e.target.checked })} />
-            Film lookup (TMDB) for this show
-          </label>
         </div>
       </div>
       </fieldset>
@@ -326,4 +296,14 @@ function GuestEpisodes({ episodes }: { episodes: ReturnType<typeof useData>['epi
       </div>
     </div>
   );
+}
+
+/** One line about a show's Digital Producer rules, for its page. */
+function dpSummary(show: Show): string {
+  const r = rulesOf(show);
+  const first = r.titlePatterns[0];
+  const parts = [`${r.titlePatterns.length} title pattern${r.titlePatterns.length === 1 ? '' : 's'}${first ? `, starting with ${first}` : ''}`];
+  parts.push(`titles up to ${r.titleMax} characters`);
+  if (r.neverUse.length) parts.push(`${r.neverUse.length} word${r.neverUse.length === 1 ? '' : 's'} never used`);
+  return `${parts.join(', ')}. Rules are set in Settings > Digital Producer.`;
 }
