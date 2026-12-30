@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { findNameFixes, withNameFixes } from '../../lib/nameFix.ts';
 import type { Episode, NameFix, Show } from '../../lib/types.ts';
-import { updateEpisode, updateShow } from '../../lib/store.ts';
-import { fetchTranscript, listRecentVideos, parseVideoId, resolvePlaylistId, type VideoSummary } from '../../lib/youtube.ts';
+import { updateEpisode } from '../../lib/store.ts';
+import { fetchTranscript, parseVideoId } from '../../lib/youtube.ts';
+import { useShowVideos } from '../../lib/useShowVideos.ts';
 import { cleanCues, toParagraphs, toSrt, toTxt, wordCount } from '../../lib/captions.ts';
 import { isSignedIn } from '../../lib/google.ts';
 import { downloadText, formatTimestamp, nowIso, slugify } from '../../lib/util.ts';
@@ -11,7 +12,8 @@ import { ErrorNote, formatDate } from '../../components/bits.tsx';
 import { TRANSCRIPT_DAYS, transcriptExpiresAt } from '../../lib/retention.ts';
 
 export default function TranscriptTab({ episode, show }: { episode: Episode; show: Show }) {
-  const [videos, setVideos] = useState<VideoSummary[] | null>(null);
+  const { videos, more, busy: loading, error: listError, load } = useShowVideos(show);
+  const [picking, setPicking] = useState(false);
   const [manual, setManual] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -29,12 +31,10 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
     }
   }
 
-  const loadVideos = () =>
-    run('videos', async () => {
-      const playlistId = show.youtubePlaylistId ?? (await resolvePlaylistId(show.youtubeSource));
-      if (!show.youtubePlaylistId) updateShow(show.id, { youtubePlaylistId: playlistId });
-      setVideos(await listRecentVideos(playlistId, 25));
-    });
+  const findReplays = () => {
+    setPicking(true);
+    if (!videos) void load();
+  };
 
   const link = (id: string, title: string) => {
     updateEpisode(episode.id, (e) => ({
@@ -42,7 +42,7 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
       videoTitle: title,
       status: ['Idea', 'Planned', 'Scheduled'].includes(e.status) ? 'Streamed' : e.status,
     }));
-    setVideos(null);
+    setPicking(false);
   };
 
   const requestTranscript = () =>
@@ -88,7 +88,7 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
               <div style={{ fontWeight: 550 }}>{episode.videoTitle || episode.videoId}</div>
               <div className="small muted">Linked to this episode</div>
             </div>
-            <button className="btn sm" onClick={loadVideos} disabled={!signedIn || !show.youtubeSource}>Change</button>
+            <button className="btn sm" onClick={findReplays} disabled={!signedIn || loading || !show.youtubeSource}>Change</button>
           </div>
         ) : (
           <p className="muted">Link the replay of this episode's stream to request its transcript.</p>
@@ -96,8 +96,8 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
         {!signedIn && <p className="notice small">Sign in with Google to find replays and request transcripts.</p>}
         {signedIn && !episode.videoId && (
           <div className="row">
-            <button className="btn primary" onClick={loadVideos} disabled={!!busy || !show.youtubeSource}>
-              {busy === 'videos' ? 'Loading…' : `Find replays on ${show.name}`}
+            <button className="btn primary" onClick={findReplays} disabled={!!busy || loading || !show.youtubeSource}>
+              {loading ? 'Loading…' : `Find replays on ${show.name}`}
             </button>
             <span className="muted small">or paste a link</span>
             <input type="text" placeholder="youtube.com/watch?v=…" value={manual} onChange={(e) => setManual(e.target.value)} style={{ maxWidth: 300 }} />
@@ -114,8 +114,8 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
           </div>
         )}
         {signedIn && !show.youtubeSource && <p className="small muted">Add the show's YouTube channel on the show page to list its replays.</p>}
-        <ErrorNote error={error} />
-        {videos && (
+        <ErrorNote error={error || listError} />
+        {picking && videos && (
           <div>
             {videos.length === 0 && <p className="muted">No videos found.</p>}
             {videos.map((v) => (
@@ -130,6 +130,11 @@ export default function TranscriptTab({ episode, show }: { episode: Episode; sho
                 <button className="btn sm" onClick={() => link(v.id, v.title)}>Use this</button>
               </div>
             ))}
+            {more && (
+              <button className="btn" style={{ marginTop: 12 }} onClick={load} disabled={loading}>
+                {loading ? 'Loading…' : 'Load more'}
+              </button>
+            )}
           </div>
         )}
       </div>

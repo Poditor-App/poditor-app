@@ -1,3 +1,32 @@
+# Poditor Studio v0.6.0 (alpha): your YouTube episodes, listed
+
+## Why
+
+Adding a YouTube channel to a show never brought its videos in. The show page only shows episodes created in Poditor, plus one "Latest:" line that comes from the podcast RSS feed. The channel's videos appear only inside an episode, under Replay & transcript, and only the newest 25.
+
+## What changes
+
+- **From YouTube card on the show page.** Lists the videos on the show's channel or playlist, newest first, with thumbnail, title, date and a Stream replay badge. It loads when YouTube is already connected. Otherwise a **Load videos** button connects it first.
+- **The whole channel, not just the newest.** Loads 50 at a time, with **Load more** until the end. A playlist kept oldest first is still listed newest first.
+- **Add the ones you want.** Tick videos and click **Add selected**, or **Add all shown**. Each becomes an episode with its title, air date and replay already linked, at the Streamed stage and ready for Request transcript.
+- **No duplicates.** A video already linked to an episode shows **Open episode** instead of a tick box.
+- **Stream replays or all videos.** A simple switch, starting on all videos so nothing looks missing.
+- **Upcoming streams** are marked Upcoming and are added at the Scheduled stage.
+- **All episodes link** on the show page's Episodes card, which shows only the newest 8.
+- **Find replays inside an episode** gets the same Load more button, so older streams can be linked.
+- **Clear messages** when a playlist is empty or the channel link is wrong.
+
+## What stays the same
+
+- Listing and adding only read from YouTube. Nothing on the channel changes.
+- Only Producers can add episodes this way.
+- No new Google permission and no Worker change.
+- Transcripts are still requested one episode at a time.
+
+## Deploying
+
+- App only. No Worker or database changes, no new secrets.
+
 # Poditor Studio v0.5.0 (alpha): Digital Producer settings
 
 ## Where it lives

@@ -7,17 +7,9 @@ import { gfetch, SCOPES } from './google.ts';
 import { parseCaptions } from './captions.ts';
 import type { Cue } from './types.ts';
 import type { Snippet } from './ytmeta.ts';
+import { videoPager, type VideoPager } from './ytlist.ts';
 
 const API = 'https://www.googleapis.com/youtube/v3';
-
-export interface VideoSummary {
-  id: string;
-  title: string;
-  publishedAt: string;
-  thumbnail?: string;
-  isLiveReplay: boolean;
-  liveStartedAt?: string;
-}
 
 async function get<T>(path: string, params: Record<string, string>, scope: string = SCOPES.youtubeRead): Promise<T> {
   const qs = new URLSearchParams(params).toString();
@@ -88,31 +80,9 @@ export async function getSourceName(source: string): Promise<string> {
   return (await lookupChannel(source, ref.channelParams!)).snippet.title;
 }
 
-export async function listRecentVideos(playlistId: string, max = 25): Promise<VideoSummary[]> {
-  const items = await get<{
-    items?: { contentDetails: { videoId: string } }[];
-  }>('playlistItems', { part: 'contentDetails', playlistId, maxResults: String(Math.min(max, 50)) });
-  const ids = (items.items ?? []).map((i) => i.contentDetails.videoId);
-  if (ids.length === 0) return [];
-  const videos = await get<{
-    items?: {
-      id: string;
-      snippet: { title: string; publishedAt: string; thumbnails?: { medium?: { url: string } } };
-      liveStreamingDetails?: { actualStartTime?: string };
-    }[];
-  }>('videos', { part: 'snippet,liveStreamingDetails', id: ids.join(',') });
-  const byId = new Map((videos.items ?? []).map((v) => [v.id, v]));
-  return ids
-    .map((id) => byId.get(id))
-    .filter((v): v is NonNullable<typeof v> => !!v)
-    .map((v) => ({
-      id: v.id,
-      title: v.snippet.title,
-      publishedAt: v.snippet.publishedAt,
-      thumbnail: v.snippet.thumbnails?.medium?.url,
-      isLiveReplay: !!v.liveStreamingDetails?.actualStartTime,
-      liveStartedAt: v.liveStreamingDetails?.actualStartTime,
-    }));
+/** Lists a playlist's videos a page at a time, newest first. */
+export function listVideos(playlistId: string): VideoPager {
+  return videoPager(get, playlistId);
 }
 
 export function parseVideoId(value: string): string | null {

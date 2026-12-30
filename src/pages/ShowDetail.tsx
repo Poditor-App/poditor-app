@@ -8,6 +8,7 @@ import type { Show } from '../lib/types.ts';
 import { rulesOf } from '../lib/dpRules.ts';
 import { refreshFeed } from '../lib/rss.ts';
 import { refreshFromServer, useSyncStatus } from '../lib/sync.ts';
+import YouTubeVideos from '../components/YouTubeVideos.tsx';
 import FeedHeader from '../components/FeedHeader.tsx';
 import { InviteDialog, TeamCard } from '../components/Team.tsx';
 import { useRole } from '../lib/team.ts';
@@ -147,7 +148,7 @@ export default function ShowDetail() {
               onChange={(e) => updateShow(show.id, { youtubeSource: e.target.value, youtubePlaylistId: undefined })}
               onBlur={autoName}
             />
-            <span className="hint">Used to list the show's stream replays when you request a transcript. Read only.</span>
+            <span className="hint">Used to list the show's videos under From YouTube and when you link a replay.</span>
           </label>
           <label className="field">
             Podcast RSS feed
@@ -194,6 +195,12 @@ export default function ShowDetail() {
       </div>
       </fieldset>
 
+      {editable && (
+        <div style={{ marginTop: 16 }}>
+          <YouTubeVideos key={show.id} show={show} episodes={episodes} />
+        </div>
+      )}
+
       {teams && (
         <div style={{ marginTop: 16 }}>
           <TeamCard
@@ -223,7 +230,10 @@ export default function ShowDetail() {
           </label>
         </div></fieldset>
         <div className="card">
-          <div className="card-header"><h2>Episodes</h2></div>
+          <div className="card-header">
+            <h2>Episodes</h2>
+            {episodes.length > 8 && <Link to={`/episodes?show=${show.id}`} className="small">All {episodes.length} episodes</Link>}
+          </div>
           {episodes.length === 0 ? (
             <p className="muted">No episodes yet.</p>
           ) : (

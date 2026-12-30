@@ -153,10 +153,10 @@ export function deleteShow(id: string) {
   });
 }
 
-export function createEpisode(showId: string): Episode {
+function newEpisode(showId: string): Episode {
   const show = state.shows.find((s) => s.id === showId);
   const ts = nowIso();
-  const episode: Episode = {
+  return {
     id: uid(),
     showId,
     workingTitle: 'Untitled episode',
@@ -173,8 +173,17 @@ export function createEpisode(showId: string): Episode {
     createdAt: ts,
     updatedAt: ts,
   };
-  commit({ ...state, episodes: [...state.episodes, episode] });
-  return episode;
+}
+
+export function createEpisode(showId: string): Episode {
+  return createEpisodes(showId, [{}])[0];
+}
+
+/** Adds several episodes in one save, each starting with the given fields. */
+export function createEpisodes(showId: string, starts: Partial<Episode>[]): Episode[] {
+  const added = starts.map((fields) => ({ ...newEpisode(showId), ...fields }));
+  commit({ ...state, episodes: [...state.episodes, ...added] });
+  return added;
 }
 
 export function updateEpisode(id: string, patch: Partial<Episode> | ((e: Episode) => Partial<Episode>)) {

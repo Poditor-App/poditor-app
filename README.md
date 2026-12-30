@@ -60,9 +60,9 @@ The records for `poditor.app` itself are in the [poditor-site README](https://gi
 
 ## Using it
 
-1. Open https://studio.poditor.app and sign in with the Google account whose Drive should hold Poditor's data. The first time you use YouTube (importing titles or finding replays), Google asks which channel to use, which can be a Brand Account. Google requires YouTube access to be granted on its own, separate from Drive.
+1. Open https://studio.poditor.app and sign in with the Google account whose Drive should hold Poditor's data. The first time you use YouTube (listing videos or finding replays), Google asks which channel to use, which can be a Brand Account. Google requires YouTube access to be granted on its own, separate from Drive.
 2. Optional: **Settings**, pick an AI provider and model and paste your key, then turn on **Use AI** on the Digital Producer tab. Without it, Digital Producer writes from the episode context.
-3. **Shows > Add a show**: paste the channel link (like `youtube.com/@popcorntribunal`), import the last 20 titles, set the tone and limits, and turn on film lookup if the show reviews films.
+3. **Shows > Add a show**: paste the channel link (like `youtube.com/@popcorntribunal`), load its videos under **From YouTube** and add the ones you want as episodes, set the tone and limits, and turn on film lookup if the show reviews films.
 4. **New episode**: fill in the plan, rundown, research and films.
 5. After the stream: **Replay & transcript > Find replays**, pick the replay, then **Request transcript**.
 6. **Digital Producer > Write everything**, then edit and pick a title.
